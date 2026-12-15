@@ -475,10 +475,20 @@ CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.activity_log (
 );
 `;
 
+// Cek cepat (satu kueri) apakah tabel inti sudah ada — menghindari DDL berulang
+// pada setiap cold start serverless.
+async function schemaReady(st: DbState): Promise<boolean> {
+  const sql =
+    "SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = $1 AND table_name IN ('users','documents','journal_lines','settings')";
+  const r = st.kind === "pg" ? await st.pool!.query(sql, [DB_SCHEMA]) : await st.pglite!.query(sql, [DB_SCHEMA]);
+  return Number((r.rows[0] as { n?: number } | undefined)?.n ?? 0) === 4;
+}
+
 async function migrate(st: DbState): Promise<void> {
   if (st.kind === "pg") {
     const client = await st.pool!.connect();
     try {
+      if (await schemaReady(st)) return;
       // Buat skema hanya bila belum ada — role aplikasi mungkin tidak berhak
       // menjalankan CREATE SCHEMA bila skema sudah tersedia.
       const found = await client.query("SELECT 1 FROM information_schema.schemata WHERE schema_name = $1", [DB_SCHEMA]);
@@ -490,6 +500,7 @@ async function migrate(st: DbState): Promise<void> {
       client.release();
     }
   } else {
+    if (await schemaReady(st)) return;
     await st.pglite!.exec(`CREATE SCHEMA IF NOT EXISTS ${DB_SCHEMA};\n${DDL}`);
   }
 }
@@ -499,8 +510,9 @@ async function seedIfEmpty(st: DbState): Promise<void> {
   const flag = row.rows[0] as { value?: string } | undefined;
   if (flag?.value === "1") return;
   if (st.kind === "pg") {
-    // Kunci advisory agar dua instance serverless tidak melakukan seed ganda.
+    // Kunci advisory transaksi agar dua instance serverless tidak melakukan seed ganda.
     await tx(async () => {
+      await get("SELECT pg_advisory_xact_lock(773311)");
       const again = await get<{ value: string }>("SELECT value FROM settings WHERE key = ?", "seeded");
       if (again?.value === "1") return;
       await runSeed();
