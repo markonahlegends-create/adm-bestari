@@ -498,6 +498,15 @@ async function seedIfEmpty(st: DbState): Promise<void> {
   const row = await st.exec(prepare("SELECT value FROM settings WHERE key = ?"), ["seeded"]);
   const flag = row.rows[0] as { value?: string } | undefined;
   if (flag?.value === "1") return;
+  if (st.kind === "pg") {
+    // Kunci advisory agar dua instance serverless tidak melakukan seed ganda.
+    await tx(async () => {
+      const again = await get<{ value: string }>("SELECT value FROM settings WHERE key = ?", "seeded");
+      if (again?.value === "1") return;
+      await runSeed();
+    });
+    return;
+  }
   await runSeed();
 }
 
