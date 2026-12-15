@@ -13,11 +13,11 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const sp = await searchParams;
   const tab = (["slot", "paket", "momen", "deal", "media"].includes(sp.tab || "") ? sp.tab : "slot") as "slot" | "paket" | "momen" | "deal" | "media";
-  const slots = all<AdSlotRow>("SELECT * FROM ad_slots ORDER BY brand, sort, id");
-  const packages = all<PackageRow>("SELECT * FROM packages ORDER BY brand, sort, id");
-  const deals = all<AdDealRow>("SELECT d.*, COALESCE(c.name, '') AS contact_name FROM ad_deals d LEFT JOIN contacts c ON c.id = d.contact_id ORDER BY d.start_date DESC, d.id DESC");
-  const ledgers = all<LedgerRow>("SELECT * FROM ledgers ORDER BY brand, id");
-  const contacts = listContacts();
+  const slots = await all<AdSlotRow>("SELECT * FROM ad_slots ORDER BY brand, sort, id");
+  const packages = await all<PackageRow>("SELECT * FROM packages ORDER BY brand, sort, id");
+  const deals = await all<AdDealRow>("SELECT d.*, COALESCE(c.name, '') AS contact_name FROM ad_deals d LEFT JOIN contacts c ON c.id = d.contact_id ORDER BY d.start_date DESC, d.id DESC");
+  const ledgers = await all<LedgerRow>("SELECT * FROM ledgers ORDER BY brand, id");
+  const contacts = await listContacts();
   const running = deals.filter((d) => d.status === "berjalan");
   const pipeline = deals.filter((d) => d.status === "terkirim" || d.status === "draft");
 

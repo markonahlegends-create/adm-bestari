@@ -13,11 +13,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
   const sp = await searchParams;
   const ym = sp.ym || currentMonth();
   const { from, to } = monthPeriod(ym);
-  const accounts = listAccounts();
+  const accounts = await listAccounts();
   const code = sp.akun || accounts[0]?.code || "11010";
   const acct = accounts.find((a) => a.code === code);
-  const ledger = ledgerForAccount(code, from, to);
-  const company = getCompany();
+  const ledger = await ledgerForAccount(code, from, to);
+  const company = await getCompany();
   const totalDebit = ledger.lines.reduce((s, l) => s + Number(l.debit), 0);
   const totalCredit = ledger.lines.reduce((s, l) => s + Number(l.credit), 0);
 

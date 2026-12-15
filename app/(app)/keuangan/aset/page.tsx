@@ -11,7 +11,7 @@ export const metadata = { title: "Aset Tetap" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const assets = all<{ id: number; name: string; category: string; purchase_date: string; cost: number; salvage: number; life_months: number; account_code: string; notes: string; dep_months: number; active: number }>(
+  const assets = await all<{ id: number; name: string; category: string; purchase_date: string; cost: number; salvage: number; life_months: number; account_code: string; notes: string; dep_months: number; active: number }>(
     "SELECT * FROM assets ORDER BY purchase_date DESC, id DESC"
   );
   const rows = assets.map((a) => {
@@ -22,7 +22,7 @@ export default async function Page() {
   const totalCost = rows.reduce((s, r) => s + r.cost, 0);
   const totalBook = rows.reduce((s, r) => s + r.book_value, 0);
   const totalAccum = rows.reduce((s, r) => s + r.accumulated, 0);
-  const accounts = listAccounts().filter((a) => a.type === "aset" && !a.is_cash);
+  const accounts = (await listAccounts()).filter((a) => a.type === "aset" && !a.is_cash);
 
   return (
     <>

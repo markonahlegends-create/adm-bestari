@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const params: unknown[] = [];
   if (sp.q) { where.push("(lower(c.name) LIKE ? OR lower(c.company_name) LIKE ? OR lower(c.email) LIKE ? OR lower(c.phone) LIKE ?)"); const q = `%${sp.q.toLowerCase()}%`; params.push(q, q, q, q); }
   if (sp.type) { where.push("c.type = ?"); params.push(sp.type); }
-  const contacts = all<{ id: number; code: string; name: string; type: string; company_name: string; email: string; phone: string; city: string; receivable: number; payable: number; docs: number }>(
+  const contacts = await all<{ id: number; code: string; name: string; type: string; company_name: string; email: string; phone: string; city: string; receivable: number; payable: number; docs: number }>(
     `SELECT c.*, 
             COALESCE((SELECT SUM(d.total - d.paid) FROM documents d WHERE d.contact_id = c.id AND d.kind = 'invoice' AND d.status IN ('terkirim','sebagian','jatuh_tempo')), 0) AS receivable,
             COALESCE((SELECT SUM(d.total - d.paid) FROM documents d WHERE d.contact_id = c.id AND d.kind = 'bill' AND d.status IN ('terkirim','sebagian','jatuh_tempo')), 0) AS payable,

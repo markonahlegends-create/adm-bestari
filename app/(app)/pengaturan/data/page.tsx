@@ -13,8 +13,8 @@ export default async function Page() {
   const session = await getSession();
   const isSuper = session?.role === "super_admin";
   const tables = ["documents", "transactions", "journals", "journal_lines", "contacts", "products", "accounts", "letters", "ad_slots", "packages", "ad_deals", "assets", "payments", "users", "ledgers"];
-  const counts = tables.map((t) => ({ name: t, count: get<{ c: number }>(`SELECT COUNT(*) AS c FROM ${t}`)?.c ?? 0 }));
-  const logs = all<{ id: number; username: string; action: string; detail: string; created_at: string }>("SELECT * FROM activity_log ORDER BY id DESC LIMIT 30");
+  const counts = await Promise.all(tables.map(async (t) => ({ name: t, count: (await get<{ c: number }>(`SELECT COUNT(*) AS c FROM ${t}`))?.c ?? 0 })));
+  const logs = await all<{ id: number; username: string; action: string; detail: string; created_at: string }>('SELECT id, "user" AS username, action, detail, created_at FROM activity_log ORDER BY id DESC LIMIT 30');
   const totalRows = counts.reduce((s, c) => s + c.count, 0);
 
   return (
@@ -32,7 +32,7 @@ export default async function Page() {
         <div className="grid gap-3.5 sm:grid-cols-3">
           <StatCard label="Total baris data" value={totalRows.toLocaleString("id-ID")} hint={`${counts.length} tabel`} tone="navy" icon={<Table2 className="h-4 w-4" />} />
           <StatCard label="Dokumen & transaksi" value={String((counts.find((c) => c.name === "documents")?.count ?? 0) + (counts.find((c) => c.name === "transactions")?.count ?? 0))} tone="gold" icon={<Database className="h-4 w-4" />} />
-          <StatCard label="Entri log aktivitas" value={String(get<{ c: number }>("SELECT COUNT(*) AS c FROM activity_log")?.c ?? 0)} tone="green" icon={<Clock className="h-4 w-4" />} />
+          <StatCard label="Entri log aktivitas" value={String((await get<{ c: number }>("SELECT COUNT(*) AS c FROM activity_log"))?.c ?? 0)} tone="green" icon={<Clock className="h-4 w-4" />} />
         </div>
 
         <SectionCard title="Cadangan (Backup)" desc="Unduh snapshot JSON lengkap database aplikasi">

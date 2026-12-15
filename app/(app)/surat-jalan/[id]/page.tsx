@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const data = loadDocPage(Number(id));
+  const data = await loadDocPage(Number(id));
   if (!data || data.doc.kind !== "delivery") notFound();
   return (
     <>

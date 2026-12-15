@@ -10,9 +10,9 @@ export const metadata = { title: "Bagan Akun (COA)" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const accounts = listAccounts(false);
+  const accounts = await listAccounts(false);
   const today = new Date().toISOString().slice(0, 10);
-  const balances = accountBalances(today);
+  const balances = await accountBalances(today);
   const rows = accounts.map((a) => ({
     ...a,
     balance: Math.round(((a.normal === "debit" ? balances.get(a.code) ?? 0 : -(balances.get(a.code) ?? 0)) + Number.EPSILON) * 100) / 100,

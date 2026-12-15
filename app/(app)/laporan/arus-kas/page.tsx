@@ -13,9 +13,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
   const sp = await searchParams;
   const ym = sp.ym || currentMonth();
   const { from, to } = monthPeriod(ym);
-  const cf = cashFlow(from, to);
-  const company = getCompany();
-  const accounts = cashAccountsBalances(to);
+  const cf = await cashFlow(from, to);
+  const company = await getCompany();
+  const accounts = await cashAccountsBalances(to);
   const net = cf.totalOperating + cf.totalInvesting + cf.totalFinancing;
 
   const Block = ({ title, rows, total, tone }: { title: string; rows: { label: string; amount: number }[]; total: number; tone: string }) => (

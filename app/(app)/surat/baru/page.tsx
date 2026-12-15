@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ brand?: string; type?: string }> }) {
   const sp = await searchParams;
-  const brands = getBrands();
-  const company = getCompany();
+  const brands = await getBrands();
+  const company = await getCompany();
   return (
     <>
       <PageTop title="Buat Surat" subtitle="Tulis surat resmi dengan kop Bestari Kids atau Swara Bestari" />
@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         isNew
         brands={brands}
         company={company}
-        contacts={listContacts()}
+        contacts={await listContacts()}
         letter={{
           brand: sp.brand === "swara-bestari" ? "swara-bestari" : "bestari-kids",
           letter_date: new Date().toISOString().slice(0, 10),

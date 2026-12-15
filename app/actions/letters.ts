@@ -49,31 +49,31 @@ async function saveLetter_impl(input: {
   });
   let id = input.id ?? 0;
   if (id) {
-    const existing = get<{ id: number }>("SELECT id FROM letters WHERE id = ?", id);
+    const existing = await get<{ id: number }>("SELECT id FROM letters WHERE id = ?", id);
     if (!existing) throw new Error("Surat tidak ditemukan.");
-    run(
+    await run(
       "UPDATE letters SET brand=?, letter_date=?, type=?, recipient=?, recipient_address=?, subject=?, body=?, meta=?, updated_at=? WHERE id=?",
       input.brand, input.letter_date, input.type, input.recipient, input.recipient_address, input.subject, input.body, meta, now, id
     );
   } else {
     const counterKey = `SRT-${year}`;
-    const counterVal = get<{ value: number }>("SELECT value FROM counters WHERE key = ?", counterKey)?.value ?? 0;
-    const existingLetters = all<{ letter_no: string }>("SELECT letter_no FROM letters WHERE letter_no LIKE ?", `SRT/${year}/%`);
+    const counterVal = ((await get<{ value: number }>("SELECT value FROM counters WHERE key = ?", counterKey)))?.value ?? 0;
+    const existingLetters = await all<{ letter_no: string }>("SELECT letter_no FROM letters WHERE letter_no LIKE ?", `SRT/${year}/%`);
     let maxUsed = 0;
     for (const r of existingLetters) {
       const tail = Number(String(r.letter_no).slice(`SRT/${year}/`.length));
       if (Number.isFinite(tail) && tail > maxUsed) maxUsed = tail;
     }
     const seqVal = Math.max(counterVal, maxUsed) + 1;
-    run("INSERT INTO counters (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", counterKey, seqVal);
+    await run("INSERT INTO counters (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", counterKey, seqVal);
     const letterNo = `SRT/${year}/${String(seqVal).padStart(4, "0")}`;
-    const r = run(
+    const r = await run(
       "INSERT INTO letters (letter_no, brand, letter_date, type, recipient, recipient_address, subject, body, meta, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       letterNo, input.brand, input.letter_date, input.type, input.recipient, input.recipient_address, input.subject, input.body, meta, now, now
     );
     id = r.lastInsertRowid;
   }
-  log(session, input.id ? "ubah surat" : "buat surat", input.subject || "");
+  await log(session, input.id ? "ubah surat" : "buat surat", input.subject || "");
   revalidatePath("/surat");
   return { id };
 }
@@ -85,10 +85,10 @@ async function saveLetterAndRedirect_impl(input: Parameters<typeof saveLetter>[0
 
 async function deleteLetter_impl(id: number) {
   const session = await requireSession();
-  const row = get<{ id: number }>("SELECT id FROM letters WHERE id = ?", id);
+  const row = await get<{ id: number }>("SELECT id FROM letters WHERE id = ?", id);
   if (!row) throw new Error("Surat tidak ditemukan.");
-  run("DELETE FROM letters WHERE id = ?", id);
-  log(session, "hapus surat", String(id));
+  await run("DELETE FROM letters WHERE id = ?", id);
+  await log(session, "hapus surat", String(id));
   revalidatePath("/surat");
 }
 
@@ -113,7 +113,7 @@ async function saveProposal_impl(input: {
   if (!input.doc_date) throw new Error("Tanggal proposal wajib diisi.");
   if (!String(input.title || "").trim()) throw new Error("Judul proposal wajib diisi.");
   if (input.contact_id) {
-    const c = get<{ id: number }>("SELECT id FROM contacts WHERE id = ?", input.contact_id);
+    const c = await get<{ id: number }>("SELECT id FROM contacts WHERE id = ?", input.contact_id);
     if (!c) throw new Error("Kontak yang dituju tidak ditemukan. Pilih ulang atau tambahkan kontak baru.");
   }
   const now = new Date().toISOString();
@@ -142,15 +142,15 @@ async function saveProposal_impl(input: {
   let id = input.id ?? 0;
   let docNo = "";
   if (id) {
-    const existing = get<{ doc_no: string; meta: string; kind: string }>("SELECT doc_no, meta, kind FROM documents WHERE id = ?", id);
+    const existing = await get<{ doc_no: string; meta: string; kind: string }>("SELECT doc_no, meta, kind FROM documents WHERE id = ?", id);
     if (!existing || existing.kind !== "quote") throw new Error("Proposal tidak ditemukan.");
     docNo = existing.doc_no;
-    run(`UPDATE documents SET brand=?, doc_date=?, due_date=?, contact_id=?, title=?, subject=?, items=?, subtotal=?, discount_total=?, tax_total=?, total=?, notes=?, meta=?, updated_at=? WHERE id=?`,
+    await run(`UPDATE documents SET brand=?, doc_date=?, due_date=?, contact_id=?, title=?, subject=?, items=?, subtotal=?, discount_total=?, tax_total=?, total=?, notes=?, meta=?, updated_at=? WHERE id=?`,
       input.brand, input.doc_date, addDays(input.doc_date, Number(input.validity_days) || 14), input.contact_id, input.title, input.title, JSON.stringify(items),
       totals.subtotal, totals.discount_total, totals.tax_total, totals.total, input.catatan, JSON.stringify(metaObj), now, id);
   } else {
-    docNo = generateDocNo("quote", input.doc_date);
-    const r = run(
+    docNo = await generateDocNo("quote", input.doc_date);
+    const r = await run(
       `INSERT INTO documents (kind, doc_no, brand, doc_date, due_date, status, contact_id, title, subject, ref_no, items, subtotal, discount_total, tax_total, total, paid, notes, terms, meta, created_at, updated_at)
        VALUES ('quote', ?, ?, ?, ?, 'draft', ?, ?, ?, '', ?, ?, ?, ?, ?, 0, ?, '', ?, ?, ?)`,
       docNo, input.brand, input.doc_date, addDays(input.doc_date, Number(input.validity_days) || 14), input.contact_id, input.title, input.title, JSON.stringify(items),
@@ -158,7 +158,7 @@ async function saveProposal_impl(input: {
     );
     id = r.lastInsertRowid;
   }
-  log(session, input.id ? "ubah proposal" : "buat proposal", docNo);
+  await log(session, input.id ? "ubah proposal" : "buat proposal", docNo);
   revalidatePath("/proposal");
   return { id, doc_no: docNo };
 }
@@ -171,25 +171,25 @@ async function saveProposalAndRedirect_impl(input: Parameters<typeof saveProposa
 async function setProposalStatus_impl(id: number, status: string) {
   const session = await requireSession();
   if (!["draft", "terkirim", "disetujui", "ditolak", "batal"].includes(status)) throw new Error("Status proposal tidak dikenal.");
-  const row = get<{ doc_no: string }>("SELECT doc_no FROM documents WHERE id = ? AND kind = 'quote'", id);
+  const row = await get<{ doc_no: string }>("SELECT doc_no FROM documents WHERE id = ? AND kind = 'quote'", id);
   if (!row) throw new Error("Proposal tidak ditemukan.");
-  run("UPDATE documents SET status = ?, updated_at = ? WHERE id = ?", status, new Date().toISOString(), id);
-  log(session, "ubah status proposal", `${row.doc_no} → ${status}`);
+  await run("UPDATE documents SET status = ?, updated_at = ? WHERE id = ?", status, new Date().toISOString(), id);
+  await log(session, "ubah status proposal", `${row.doc_no} → ${status}`);
   revalidatePath("/proposal");
 }
 
 async function deleteProposal_impl(id: number) {
   const session = await requireSession();
-  const d = get<{ doc_no: string }>("SELECT doc_no FROM documents WHERE id = ? AND kind = 'quote'", id);
-  run("DELETE FROM documents WHERE id = ? AND kind = 'quote'", id);
-  log(session, "hapus proposal", d?.doc_no ?? String(id));
+  const d = await get<{ doc_no: string }>("SELECT doc_no FROM documents WHERE id = ? AND kind = 'quote'", id);
+  await run("DELETE FROM documents WHERE id = ? AND kind = 'quote'", id);
+  await log(session, "hapus proposal", d?.doc_no ?? String(id));
   revalidatePath("/proposal");
 }
 
 // Konversi proposal → invoice
 async function proposalToInvoice_impl(id: number): Promise<{ invoiceId: number }> {
   const session = await requireSession();
-  const src = get<{ id: number; doc_no: string; brand: string; contact_id: number | null; title: string; items: string; total: number; meta: string; doc_date: string }>(
+  const src = await get<{ id: number; doc_no: string; brand: string; contact_id: number | null; title: string; items: string; total: number; meta: string; doc_date: string }>(
     "SELECT * FROM documents WHERE id = ? AND kind = 'quote'",
     id
   );
@@ -198,19 +198,19 @@ async function proposalToInvoice_impl(id: number): Promise<{ invoiceId: number }
   const items = JSON.parse(src.items || "[]");
   if (!Array.isArray(items) || items.length === 0) throw new Error("Proposal belum memiliki rincian item. Tambahkan item penawaran terlebih dahulu.");
   const totals = computeItemTotals(items);
-  const docNo = generateDocNo("invoice", today);
-  const res = tx(() => {
-    const r = run(
+  const docNo = await generateDocNo("invoice", today);
+  const res = await tx(async () => {
+    const r = await run(
       `INSERT INTO documents (kind, doc_no, brand, doc_date, due_date, status, contact_id, title, subject, ref_no, items, subtotal, discount_total, tax_total, total, paid, notes, terms, meta, source_id, created_at, updated_at)
        VALUES ('invoice', ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '', 'Pembayaran paling lambat 14 hari setelah invoice diterima.', ?, ?, ?, ?)`,
       docNo, src.brand, today, addDays(today, 14), src.contact_id, src.title, src.title, src.doc_no, JSON.stringify(items),
       totals.subtotal, totals.discount_total, totals.tax_total, totals.total, JSON.stringify({ source_doc: src.doc_no, stock_applied: false }), src.id,
       new Date().toISOString(), new Date().toISOString()
     );
-    run("UPDATE documents SET status = 'disetujui' WHERE id = ?", src.id);
+    await run("UPDATE documents SET status = 'disetujui' WHERE id = ?", src.id);
     return r.lastInsertRowid;
   });
-  log(session, "proposal → invoice", docNo);
+  await log(session, "proposal → invoice", docNo);
   revalidatePath("/proposal");
   return { invoiceId: res };
 }
@@ -224,10 +224,10 @@ async function proposalToInvoiceAndRedirect_impl(id: number) {
 export async function searchAll(q: string) {
   await requireSession();
   const like = `%${q.toLowerCase()}%`;
-  const invoices = all<{ id: number; doc_no: string; kind: string; title: string; total: number }>("SELECT id, doc_no, kind, title, total FROM documents WHERE (lower(doc_no) LIKE ? OR lower(title) LIKE ?) LIMIT 8", like, like);
-  const contacts = all<{ id: number; name: string; email: string }>("SELECT id, name, email FROM contacts WHERE lower(name) LIKE ? OR lower(email) LIKE ? LIMIT 6", like, like);
-  const letters = all<{ id: number; letter_no: string; subject: string }>("SELECT id, letter_no, subject FROM letters WHERE lower(letter_no) LIKE ? OR lower(subject) LIKE ? OR lower(recipient) LIKE ? LIMIT 6", like, like, like);
-  const products = all<{ id: number; name: string; sku: string }>("SELECT id, name, sku FROM products WHERE lower(name) LIKE ? OR lower(sku) LIKE ? LIMIT 6", like, like);
+  const invoices = await all<{ id: number; doc_no: string; kind: string; title: string; total: number }>("SELECT id, doc_no, kind, title, total FROM documents WHERE (lower(doc_no) LIKE ? OR lower(title) LIKE ?) LIMIT 8", like, like);
+  const contacts = await all<{ id: number; name: string; email: string }>("SELECT id, name, email FROM contacts WHERE lower(name) LIKE ? OR lower(email) LIKE ? LIMIT 6", like, like);
+  const letters = await all<{ id: number; letter_no: string; subject: string }>("SELECT id, letter_no, subject FROM letters WHERE lower(letter_no) LIKE ? OR lower(subject) LIKE ? OR lower(recipient) LIKE ? LIMIT 6", like, like, like);
+  const products = await all<{ id: number; name: string; sku: string }>("SELECT id, name, sku FROM products WHERE lower(name) LIKE ? OR lower(sku) LIKE ? LIMIT 6", like, like);
   return { invoices, contacts, letters, products };
 }
 

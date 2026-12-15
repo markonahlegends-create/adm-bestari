@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["pg", "@electric-sql/pglite"],
   allowedDevOrigins: ["*.e2b.app", "*.e2b.dev", "*.arena.ai", "localhost"],
   experimental: {
     serverActions: {

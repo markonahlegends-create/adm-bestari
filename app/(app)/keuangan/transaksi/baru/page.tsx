@@ -9,7 +9,7 @@ export default async function Page() {
   return (
     <>
       <PageTop title="Catat Transaksi" subtitle="Transaksi kas & bank baru" />
-      <TransactionForm trx={{}} accounts={listAccounts()} contacts={listContacts()} isNew />
+      <TransactionForm trx={{}} accounts={await listAccounts()} contacts={await listContacts()} isNew />
     </>
   );
 }

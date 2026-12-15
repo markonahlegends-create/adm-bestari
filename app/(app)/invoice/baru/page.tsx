@@ -6,7 +6,7 @@ export const metadata = { title: "Invoice Baru" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const data = loadWorkspaceData();
+  const data = await loadWorkspaceData();
   return (
     <>
       <PageTop title="Invoice Baru" subtitle="Buat faktur penjualan baru" />

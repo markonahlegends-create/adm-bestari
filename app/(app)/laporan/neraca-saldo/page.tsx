@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const sp = await searchParams;
   const asOf = sp.d || new Date().toISOString().slice(0, 10);
-  const tb = trialBalance(asOf);
-  const company = getCompany();
+  const tb = await trialBalance(asOf);
+  const company = await getCompany();
   const rows = tb.rows.filter((r) => r.debit !== 0 || r.credit !== 0);
   const diff = Math.round((tb.totalDebit - tb.totalCredit) * 100) / 100;
 

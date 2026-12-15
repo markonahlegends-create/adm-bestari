@@ -1,10 +1,10 @@
 // Query bersama: profil, brand, kontak, produk, akun, pajak, dokumen
-import { all, get, run, nextNumber, settingSet, logActivity } from "./db";
+import { all, get, run, settingSet, logActivity } from "./db";
 import type { Brand, BrandKey, Company, Contact, Product, Account, Tax, DocumentRow, InvoiceItem } from "./types";
 import { DEFAULT_BRANDS } from "./brands";
 
-export function getCompany(): Company {
-  const row = get<Company>("SELECT * FROM company WHERE id = 1");
+export async function getCompany(): Promise<Company> {
+  const row = await get<Company>("SELECT * FROM company WHERE id = 1");
   if (row) return row;
   return {
     id: 1,
@@ -35,10 +35,10 @@ export function getCompany(): Company {
   };
 }
 
-export function getBrands(): Record<BrandKey, Brand> {
+export async function getBrands(): Promise<Record<BrandKey, Brand>> {
   const out: Partial<Record<BrandKey, Brand>> = {};
   for (const key of ["bestari-kids", "swara-bestari"] as BrandKey[]) {
-    const row = get<{ data: string }>("SELECT data FROM brands WHERE key = ?", key);
+    const row = await get<{ data: string }>("SELECT data FROM brands WHERE key = ?", key);
     let data: Partial<Brand> = {};
     try {
       data = row ? JSON.parse(row.data) : {};
@@ -50,18 +50,18 @@ export function getBrands(): Record<BrandKey, Brand> {
   return out as Record<BrandKey, Brand>;
 }
 
-export function getBrand(key: string): Brand {
-  const brands = getBrands();
+export async function getBrand(key: string): Promise<Brand> {
+  const brands = await getBrands();
   return brands[(key as BrandKey) in brands ? (key as BrandKey) : "bestari-kids"];
 }
 
-export function saveBrand(key: BrandKey, patch: Partial<Brand>) {
-  const current = getBrand(key);
+export async function saveBrand(key: BrandKey, patch: Partial<Brand>): Promise<void> {
+  const current = await getBrand(key);
   const merged = { ...current, ...patch, key };
-  run("INSERT INTO brands (key, data) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET data = excluded.data", key, JSON.stringify(merged));
+  await run("INSERT INTO brands (key, data) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET data = excluded.data", key, JSON.stringify(merged));
 }
 
-export function listContacts(search = ""): Contact[] {
+export async function listContacts(search = ""): Promise<Contact[]> {
   if (search) {
     const q = `%${search.toLowerCase()}%`;
     return all<Contact>(
@@ -72,24 +72,24 @@ export function listContacts(search = ""): Contact[] {
   return all<Contact>("SELECT * FROM contacts ORDER BY name");
 }
 
-export function getContact(id: number | null | undefined): Contact | undefined {
+export async function getContact(id: number | null | undefined): Promise<Contact | undefined> {
   if (!id) return undefined;
   return get<Contact>("SELECT * FROM contacts WHERE id = ?", id);
 }
 
-export function listProducts(): Product[] {
+export async function listProducts(): Promise<Product[]> {
   return all<Product>("SELECT * FROM products ORDER BY category, name");
 }
 
-export function listAccounts(onlyActive = true): Account[] {
+export async function listAccounts(onlyActive = true): Promise<Account[]> {
   return all<Account>(`SELECT * FROM accounts ${onlyActive ? "WHERE active = 1" : ""} ORDER BY code`);
 }
 
-export function listTaxes(): Tax[] {
+export async function listTaxes(): Promise<Tax[]> {
   return all<Tax>("SELECT * FROM taxes WHERE active = 1 ORDER BY id");
 }
 
-export function listDocuments(kind: string, opts: { brand?: string; status?: string; search?: string; limit?: number } = {}): DocumentRow[] {
+export async function listDocuments(kind: string, opts: { brand?: string; status?: string; search?: string; limit?: number } = {}): Promise<DocumentRow[]> {
   const where = ["d.kind = ?"];
   const params: unknown[] = [kind];
   if (opts.brand && opts.brand !== "all") {
@@ -113,8 +113,8 @@ export function listDocuments(kind: string, opts: { brand?: string; status?: str
   );
 }
 
-export function getDocument(id: number): (DocumentRow & { items_parsed: InvoiceItem[]; meta_parsed: Record<string, unknown> }) | undefined {
-  const row = get<DocumentRow>("SELECT d.*, c.name AS contact_name FROM documents d LEFT JOIN contacts c ON c.id = d.contact_id WHERE d.id = ?", id);
+export async function getDocument(id: number): Promise<(DocumentRow & { items_parsed: InvoiceItem[]; meta_parsed: Record<string, unknown> }) | undefined> {
+  const row = await get<DocumentRow>("SELECT d.*, c.name AS contact_name FROM documents d LEFT JOIN contacts c ON c.id = d.contact_id WHERE d.id = ?", id);
   if (!row) return undefined;
   return parseDoc(row);
 }
@@ -127,8 +127,8 @@ export function parseDoc(row: DocumentRow) {
   return { ...row, items_parsed: items, meta_parsed: meta };
 }
 
-export function docPrefix(kind: string): string {
-  const c = getCompany();
+export async function docPrefix(kind: string): Promise<string> {
+  const c = await getCompany();
   switch (kind) {
     case "invoice": return c.invoice_prefix || "INV";
     case "receipt": return c.receipt_prefix || "KWT";
@@ -141,13 +141,13 @@ export function docPrefix(kind: string): string {
   }
 }
 
-export function generateDocNo(kind: string, date: string): string {
-  const prefix = docPrefix(kind);
+export async function generateDocNo(kind: string, date: string): Promise<string> {
+  const prefix = await docPrefix(kind);
   const year = (date || new Date().toISOString()).slice(0, 4);
   const key = `${prefix}-${year}`;
   // Ambil nomor terbesar yang sudah terpakai (baik dari counter maupun data lama) agar tidak pernah bentrok
-  const counter = get<{ value: number }>("SELECT value FROM counters WHERE key = ?", key)?.value ?? 0;
-  const existing = all<{ doc_no: string }>(
+  const counter = (await get<{ value: number }>("SELECT value FROM counters WHERE key = ?", key))?.value ?? 0;
+  const existing = await all<{ doc_no: string }>(
     "SELECT doc_no FROM documents WHERE doc_no LIKE ? AND doc_no NOT LIKE ?",
     `${key}-%`,
     `${key}-%-%`
@@ -158,14 +158,14 @@ export function generateDocNo(kind: string, date: string): string {
     if (Number.isFinite(tail) && tail > maxUsed) maxUsed = tail;
   }
   const next = Math.max(counter, maxUsed) + 1;
-  run("INSERT INTO counters (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, next);
+  await run("INSERT INTO counters (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, next);
   return `${key}-${String(next).padStart(4, "0")}`;
 }
 
-export function log(user: { username: string }, action: string, detail = "") {
-  logActivity(user.username, action, detail);
+export async function log(user: { username: string }, action: string, detail = ""): Promise<void> {
+  await logActivity(user.username, action, detail);
 }
 
-export function setSetting(key: string, value: string) {
-  settingSet(key, value);
+export async function setSetting(key: string, value: string): Promise<void> {
+  await settingSet(key, value);
 }

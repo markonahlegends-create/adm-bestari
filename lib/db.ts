@@ -1,63 +1,596 @@
-import { DatabaseSync } from "node:sqlite";
-import path from "node:path";
-import fs from "node:fs";
 import crypto from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { runSeed, ensureMomentCatalog } from "./seed";
 
 // ─────────────────────────────────────────────────────────────
-//  Adm Bestari — Lapisan Basis Data (SQLite bawaan Node.js)
-//  Tidak memerlukan modul native; basis data tersimpan di data/adm-bestari.db
+//  Adm Bestari — Lapisan Basis Data (PostgreSQL / Supabase)
+//
+//  • Produksi / Vercel : PostgreSQL Supabase melalui variabel DATABASE_URL
+//    (pakai connection string pooler Supavisor, mis. port 6543).
+//  • Lokal / preview   : fallback PGlite (Postgres WASM) di data/pglite,
+//    sehingga tidak perlu server Postgres saat pengembangan.
+//  Semua SQL ditulis dengan placeholder `?` dan nama tabel tanpa schema;
+//  adapter ini mengubahnya ke `$1..$n` dan memberi prefix schema.
 // ─────────────────────────────────────────────────────────────
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_PATH = process.env.ADM_BESTARI_DB || path.join(DATA_DIR, "adm-bestari.db");
+export const DB_SCHEMA = process.env.PG_SCHEMA || "adm_bestari";
+const DATABASE_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.SUPABASE_DB_URL || "";
+
+type QueryResult = { rows: Record<string, unknown>[]; rowCount: number };
+type Executor = (sql: string, params: unknown[]) => Promise<QueryResult>;
+
+export interface RunResult {
+  changes: number;
+  lastInsertRowid: number;
+}
+
+const TABLES = [
+  "settings", "counters", "users", "company", "brands", "contacts", "products", "accounts", "taxes",
+  "documents", "payments", "transactions", "journals", "journal_lines", "letters", "assets",
+  "ledgers", "ad_slots", "packages", "ad_deals", "activity_log",
+];
+const TABLES_WITH_ID = new Set(TABLES.filter((t) => !["settings", "counters", "brands"].includes(t)));
+
+// ── Menyimpan eksekutor transaksi aktif (per async context) ──
+const txStore = new AsyncLocalStorage<Executor>();
+// ── Penanda konteks inisialisasi (migrasi + seed) agar tidak deadlock ──
+const initStore = new AsyncLocalStorage<boolean>();
+
+// ── Konversi SQL bergaya SQLite ke PostgreSQL ────────────────
+const TABLE_RE = new RegExp(`(?<![\\w.])(FROM|JOIN|INTO|UPDATE)\\s+(${TABLES.join("|")})\\b`, "gi");
+
+function qualify(sql: string): string {
+  return sql.replace(TABLE_RE, (_m, kw: string, tbl: string) => `${kw} ${DB_SCHEMA}.${tbl}`);
+}
+
+function toPgParams(sql: string): string {
+  let out = "";
+  let n = 0;
+  let inQuote = false;
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (ch === "'") {
+      if (inQuote && sql[i + 1] === "'") {
+        out += "''";
+        i++;
+        continue;
+      }
+      inQuote = !inQuote;
+      out += ch;
+      continue;
+    }
+    if (!inQuote && ch === "?") {
+      n++;
+      out += `$${n}`;
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function withReturning(sql: string): string {
+  if (/^\s*INSERT\s+INTO/i.test(sql) && !/\bRETURNING\b/i.test(sql)) {
+    const m = sql.match(/INSERT\s+INTO\s+(?:[\w"]+\.)?(\w+)/i);
+    if (m && TABLES_WITH_ID.has(m[1].toLowerCase())) {
+      return `${sql.trimEnd().replace(/;+$/, "")} RETURNING id`;
+    }
+  }
+  return sql;
+}
+
+function prepare(sql: string): string {
+  return withReturning(toPgParams(qualify(sql)));
+}
+
+// ── Koneksi: pg (Supabase) atau PGlite (lokal) ───────────────
+interface PgLikePool {
+  query(text: string, values?: unknown[]): Promise<{ rows: unknown[]; rowCount: number | null }>;
+  connect(): Promise<{ query(text: string, values?: unknown[]): Promise<{ rows: unknown[]; rowCount: number | null }>; release(): void }>;
+  end(): Promise<void>;
+  on(event: string, cb: (err: unknown) => void): void;
+}
+interface PgliteLike {
+  query(text: string, params?: unknown[]): Promise<{ rows: unknown[]; affectedRows?: number }>;
+  exec(sql: string): Promise<unknown>;
+  transaction<T>(fn: (tx: { query(text: string, params?: unknown[]): Promise<{ rows: unknown[]; affectedRows?: number }> }) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+interface DbState {
+  kind: "pg" | "pglite";
+  pool?: PgLikePool;
+  pglite?: PgliteLike;
+  exec: Executor;
+  ready?: Promise<void>;
+  txChain: Promise<unknown>;
+  initErrors: string[];
+}
 
 declare global {
   // eslint-disable-next-line no-var
-  var __admBestariDb: DatabaseSync | undefined;
+  var __admBestariDbState: DbState | undefined;
 }
 
-export function getDb(): DatabaseSync {
-  if (globalThis.__admBestariDb) return globalThis.__admBestariDb;
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  const db = new DatabaseSync(DB_PATH);
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
-  migrate(db);
-  globalThis.__admBestariDb = db;
-  seedIfEmpty(db);
-  ensureMomentCatalog();
-  return db;
+function normalizeParam(p: unknown): unknown {
+  if (p === undefined) return null;
+  if (typeof p === "boolean") return p ? 1 : 0;
+  if (typeof p === "bigint") return Number(p);
+  return p;
 }
 
-export function all<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T[] {
-  const stmt = getDb().prepare(sql);
-  const rows = stmt.all(...(params as (string | number | null | bigint | Uint8Array)[])) as unknown[];
-  return rows.map((r) => ({ ...(r as Record<string, unknown>) })) as T[];
+function state(): DbState {
+  if (globalThis.__admBestariDbState) return globalThis.__admBestariDbState;
+  const st: DbState = {
+    kind: DATABASE_URL ? "pg" : "pglite",
+    txChain: Promise.resolve(),
+    initErrors: [],
+    exec: async () => {
+      throw new Error("Basis data belum diinisialisasi.");
+    },
+  };
+  globalThis.__admBestariDbState = st;
+  return st;
 }
 
-export function get<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T | undefined {
-  const stmt = getDb().prepare(sql);
-  const row = stmt.get(...(params as (string | number | null | bigint | Uint8Array)[])) as unknown;
-  return row ? ({ ...(row as Record<string, unknown>) } as T) : undefined;
+// Kandidat host pooler Supabase (aws-0 / aws-1) — bila satu gagal, coba lainnya.
+function urlCandidates(url: string): string[] {
+  const out = [url];
+  if (/aws-0-[a-z0-9-]+\.pooler\.supabase\.com/.test(url)) out.push(url.replace(/aws-0-/, "aws-1-"));
+  if (/aws-1-[a-z0-9-]+\.pooler\.supabase\.com/.test(url)) out.push(url.replace(/aws-1-/, "aws-0-"));
+  return out;
 }
 
-export function run(sql: string, ...params: unknown[]) {
-  const stmt = getDb().prepare(sql);
-  const res = stmt.run(...(params as (string | number | null | bigint | Uint8Array)[]));
-  return { changes: Number(res.changes), lastInsertRowid: Number(res.lastInsertRowid) };
-}
-
-export function tx<T>(fn: () => T): T {
-  const db = getDb();
-  db.exec("BEGIN");
-  try {
-    const out = fn();
-    db.exec("COMMIT");
-    return out;
-  } catch (e) {
-    db.exec("ROLLBACK");
-    throw e;
+async function initPg(st: DbState): Promise<void> {
+  const pg = await import("pg");
+  // int8 (COUNT) → number, bukan string
+  pg.types.setTypeParser(20, (v: string) => parseInt(v, 10));
+  pg.types.setTypeParser(1700, (v: string) => parseFloat(v));
+  const urls = urlCandidates(DATABASE_URL);
+  let lastErr: unknown = null;
+  for (const url of urls) {
+    let pool: PgLikePool | null = null;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const Pool = (pg as any).Pool ?? (pg as any).default?.Pool;
+      pool = new Pool({
+        connectionString: url,
+        ssl: /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: false },
+        max: 5,
+        idleTimeoutMillis: 15_000,
+        connectionTimeoutMillis: 10_000,
+        allowExitOnIdle: true,
+      }) as PgLikePool;
+      pool.on("error", () => {});
+      await pool.query("SELECT 1");
+      st.pool = pool;
+      st.exec = async (sql: string, params: unknown[]) => {
+        const r = await pool!.query(sql, params.map(normalizeParam));
+        return { rows: r.rows as Record<string, unknown>[], rowCount: r.rowCount ?? 0 };
+      };
+      return;
+    } catch (e) {
+      lastErr = e;
+      try {
+        await pool?.end();
+      } catch {
+        /* abaikan */
+      }
+    }
   }
+  throw lastErr instanceof Error ? lastErr : new Error("Gagal terhubung ke PostgreSQL.");
+}
+
+async function initPglite(st: DbState): Promise<void> {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const path = await import("node:path");
+  const fs = await import("node:fs");
+  const dir = path.join(process.cwd(), "data", "pglite");
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const db = new PGlite(dir) as unknown as PgliteLike;
+  await db.query("SELECT 1");
+  st.pglite = db;
+  st.exec = async (sql: string, params: unknown[]) => {
+    const r = await db.query(sql, params.map(normalizeParam));
+    return { rows: r.rows as Record<string, unknown>[], rowCount: r.affectedRows ?? r.rows.length };
+  };
+}
+
+const DDL = `
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.counters (key TEXT PRIMARY KEY, value INTEGER NOT NULL DEFAULT 0);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.users (
+  id SERIAL PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT 'staff',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT '',
+  last_login TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.company (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  name TEXT NOT NULL DEFAULT '',
+  legal_name TEXT NOT NULL DEFAULT '',
+  npwp TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  province TEXT NOT NULL DEFAULT '',
+  postal_code TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  website TEXT NOT NULL DEFAULT '',
+  founded TEXT NOT NULL DEFAULT '',
+  director_name TEXT NOT NULL DEFAULT '',
+  director_title TEXT NOT NULL DEFAULT '',
+  bank_name TEXT NOT NULL DEFAULT '',
+  bank_account TEXT NOT NULL DEFAULT '',
+  bank_holder TEXT NOT NULL DEFAULT '',
+  npwp_address TEXT NOT NULL DEFAULT '',
+  default_tax_rate DOUBLE PRECISION NOT NULL DEFAULT 11,
+  invoice_prefix TEXT NOT NULL DEFAULT 'INV',
+  receipt_prefix TEXT NOT NULL DEFAULT 'KWT',
+  letter_prefix TEXT NOT NULL DEFAULT 'SRT',
+  quote_prefix TEXT NOT NULL DEFAULT 'PNW',
+  delivery_prefix TEXT NOT NULL DEFAULT 'SJ',
+  notes TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.brands (key TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT '{}');
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.contacts (
+  id SERIAL PRIMARY KEY,
+  code TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT 'customer',
+  company_name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  npwp TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.products (
+  id SERIAL PRIMARY KEY,
+  sku TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'jasa',
+  unit TEXT NOT NULL DEFAULT 'paket',
+  price DOUBLE PRECISION NOT NULL DEFAULT 0,
+  cost DOUBLE PRECISION NOT NULL DEFAULT 0,
+  stock DOUBLE PRECISION NOT NULL DEFAULT 0,
+  min_stock DOUBLE PRECISION NOT NULL DEFAULT 0,
+  taxable INTEGER NOT NULL DEFAULT 1,
+  description TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.accounts (
+  id SERIAL PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  normal TEXT NOT NULL,
+  group_name TEXT NOT NULL DEFAULT '',
+  is_cash INTEGER NOT NULL DEFAULT 0,
+  opening_balance DOUBLE PRECISION NOT NULL DEFAULT 0,
+  system INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.taxes (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  rate DOUBLE PRECISION NOT NULL DEFAULT 0,
+  type TEXT NOT NULL DEFAULT 'ppn',
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.documents (
+  id SERIAL PRIMARY KEY,
+  kind TEXT NOT NULL,
+  doc_no TEXT NOT NULL,
+  brand TEXT NOT NULL DEFAULT '',
+  doc_date TEXT NOT NULL DEFAULT '',
+  due_date TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'draft',
+  contact_id INTEGER,
+  title TEXT NOT NULL DEFAULT '',
+  subject TEXT NOT NULL DEFAULT '',
+  ref_no TEXT NOT NULL DEFAULT '',
+  items TEXT NOT NULL DEFAULT '[]',
+  subtotal DOUBLE PRECISION NOT NULL DEFAULT 0,
+  discount_total DOUBLE PRECISION NOT NULL DEFAULT 0,
+  tax_total DOUBLE PRECISION NOT NULL DEFAULT 0,
+  total DOUBLE PRECISION NOT NULL DEFAULT 0,
+  paid DOUBLE PRECISION NOT NULL DEFAULT 0,
+  notes TEXT NOT NULL DEFAULT '',
+  terms TEXT NOT NULL DEFAULT '',
+  meta TEXT NOT NULL DEFAULT '{}',
+  source_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_documents_kind ON ${DB_SCHEMA}.documents(kind);
+CREATE INDEX IF NOT EXISTS idx_documents_contact ON ${DB_SCHEMA}.documents(contact_id);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.payments (
+  id SERIAL PRIMARY KEY,
+  document_id INTEGER NOT NULL,
+  brand TEXT NOT NULL DEFAULT '',
+  pay_date TEXT NOT NULL DEFAULT '',
+  amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+  method TEXT NOT NULL DEFAULT 'Transfer Bank',
+  account_code TEXT NOT NULL DEFAULT '11020',
+  reference TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.transactions (
+  id SERIAL PRIMARY KEY,
+  kind TEXT NOT NULL,
+  trx_no TEXT NOT NULL DEFAULT '',
+  trx_date TEXT NOT NULL DEFAULT '',
+  brand TEXT NOT NULL DEFAULT '',
+  contact_id INTEGER,
+  category TEXT NOT NULL DEFAULT '',
+  account_code TEXT NOT NULL DEFAULT '11010',
+  amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+  payment_method TEXT NOT NULL DEFAULT '',
+  reference TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  doc_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_transactions_date ON ${DB_SCHEMA}.transactions(trx_date);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.journals (
+  id SERIAL PRIMARY KEY,
+  je_no TEXT NOT NULL,
+  je_date TEXT NOT NULL DEFAULT '',
+  memo TEXT NOT NULL DEFAULT '',
+  ref TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'manual',
+  source_id INTEGER,
+  status TEXT NOT NULL DEFAULT 'posted',
+  created_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.journal_lines (
+  id SERIAL PRIMARY KEY,
+  journal_id INTEGER NOT NULL,
+  account_code TEXT NOT NULL,
+  debit DOUBLE PRECISION NOT NULL DEFAULT 0,
+  credit DOUBLE PRECISION NOT NULL DEFAULT 0,
+  memo TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_journal_lines_journal ON ${DB_SCHEMA}.journal_lines(journal_id);
+CREATE INDEX IF NOT EXISTS idx_journal_lines_account ON ${DB_SCHEMA}.journal_lines(account_code);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.letters (
+  id SERIAL PRIMARY KEY,
+  letter_no TEXT NOT NULL,
+  brand TEXT NOT NULL DEFAULT 'bestari-kids',
+  letter_date TEXT NOT NULL DEFAULT '',
+  type TEXT NOT NULL DEFAULT 'surat_resmi',
+  recipient TEXT NOT NULL DEFAULT '',
+  recipient_address TEXT NOT NULL DEFAULT '',
+  subject TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  meta TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.assets (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Peralatan Kantor',
+  purchase_date TEXT NOT NULL DEFAULT '',
+  cost DOUBLE PRECISION NOT NULL DEFAULT 0,
+  salvage DOUBLE PRECISION NOT NULL DEFAULT 0,
+  life_months INTEGER NOT NULL DEFAULT 48,
+  account_code TEXT NOT NULL DEFAULT '12100',
+  notes TEXT NOT NULL DEFAULT '',
+  dep_months INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.ledgers (
+  id SERIAL PRIMARY KEY,
+  brand TEXT NOT NULL,
+  name TEXT NOT NULL,
+  publisher TEXT NOT NULL DEFAULT '',
+  frequency TEXT NOT NULL DEFAULT 'Bulanan',
+  circulation INTEGER NOT NULL DEFAULT 0,
+  readers INTEGER NOT NULL DEFAULT 0,
+  audience_note TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.ad_slots (
+  id SERIAL PRIMARY KEY,
+  brand TEXT NOT NULL,
+  code TEXT NOT NULL,
+  name TEXT NOT NULL,
+  placement TEXT NOT NULL DEFAULT '',
+  size TEXT NOT NULL DEFAULT '',
+  width INTEGER NOT NULL DEFAULT 0,
+  height INTEGER NOT NULL DEFAULT 0,
+  rate DOUBLE PRECISION NOT NULL DEFAULT 0,
+  unit TEXT NOT NULL DEFAULT '/ bulan',
+  active INTEGER NOT NULL DEFAULT 1,
+  sort INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.packages (
+  id SERIAL PRIMARY KEY,
+  brand TEXT NOT NULL,
+  name TEXT NOT NULL,
+  tier TEXT NOT NULL DEFAULT '',
+  price DOUBLE PRECISION NOT NULL DEFAULT 0,
+  period TEXT NOT NULL DEFAULT '/ bulan',
+  description TEXT NOT NULL DEFAULT '',
+  items TEXT NOT NULL DEFAULT '[]',
+  featured INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  sort INTEGER NOT NULL DEFAULT 0,
+  moment_detail TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.ad_deals (
+  id SERIAL PRIMARY KEY,
+  deal_no TEXT NOT NULL,
+  brand TEXT NOT NULL,
+  contact_id INTEGER,
+  package_id INTEGER,
+  slot_ids TEXT NOT NULL DEFAULT '[]',
+  title TEXT NOT NULL DEFAULT '',
+  start_date TEXT NOT NULL DEFAULT '',
+  end_date TEXT NOT NULL DEFAULT '',
+  value DOUBLE PRECISION NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'draft',
+  notes TEXT NOT NULL DEFAULT '',
+  doc_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.activity_log (
+  id SERIAL PRIMARY KEY,
+  "user" TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT ''
+);
+`;
+
+async function migrate(st: DbState): Promise<void> {
+  if (st.kind === "pg") {
+    const client = await st.pool!.connect();
+    try {
+      // Buat skema hanya bila belum ada — role aplikasi mungkin tidak berhak
+      // menjalankan CREATE SCHEMA bila skema sudah tersedia.
+      const found = await client.query("SELECT 1 FROM information_schema.schemata WHERE schema_name = $1", [DB_SCHEMA]);
+      if (found.rows.length === 0) {
+        await client.query(`CREATE SCHEMA IF NOT EXISTS "${DB_SCHEMA.replace(/"/g, '""')}"`);
+      }
+      await client.query(DDL);
+    } finally {
+      client.release();
+    }
+  } else {
+    await st.pglite!.exec(`CREATE SCHEMA IF NOT EXISTS ${DB_SCHEMA};\n${DDL}`);
+  }
+}
+
+async function seedIfEmpty(st: DbState): Promise<void> {
+  const row = await st.exec(prepare("SELECT value FROM settings WHERE key = ?"), ["seeded"]);
+  const flag = row.rows[0] as { value?: string } | undefined;
+  if (flag?.value === "1") return;
+  await runSeed();
+}
+
+/** Pastikan koneksi, skema, dan data awal siap. Dipanggil otomatis sebelum kueri pertama. */
+export async function ensureDb(): Promise<void> {
+  const st = state();
+  if (initStore.getStore()) return; // sudah di dalam proses inisialisasi (hindari deadlock)
+  if (!st.ready) {
+    st.ready = initStore.run(true, async () => {
+      if (st.kind === "pg") await initPg(st);
+      else await initPglite(st);
+      await migrate(st);
+      await seedIfEmpty(st);
+      await ensureMomentCatalog();
+    }).catch((e) => {
+      st.ready = undefined;
+      throw e;
+    });
+  }
+  return st.ready;
+}
+
+async function currentExec(): Promise<Executor> {
+  const inTx = txStore.getStore();
+  if (inTx) return inTx;
+  await ensureDb();
+  return state().exec;
+}
+
+export async function all<T = Record<string, unknown>>(sql: string, ...params: unknown[]): Promise<T[]> {
+  const exec = await currentExec();
+  const res = await exec(prepare(sql), params);
+  return res.rows.map((r) => ({ ...r })) as T[];
+}
+
+export async function get<T = Record<string, unknown>>(sql: string, ...params: unknown[]): Promise<T | undefined> {
+  const exec = await currentExec();
+  const res = await exec(prepare(sql), params);
+  const row = res.rows[0];
+  return row ? ({ ...row } as T) : undefined;
+}
+
+export async function run(sql: string, ...params: unknown[]): Promise<RunResult> {
+  const exec = await currentExec();
+  const res = await exec(prepare(sql), params);
+  const first = res.rows[0] as { id?: number | string } | undefined;
+  return {
+    changes: res.rowCount,
+    lastInsertRowid: first?.id !== undefined ? Number(first.id) : 0,
+  };
+}
+
+export async function tx<T>(fn: () => Promise<T>): Promise<T> {
+  if (txStore.getStore()) return fn();
+  await ensureDb();
+  const st = state();
+  if (st.kind === "pg") {
+    const client = await st.pool!.connect();
+    try {
+      await client.query("BEGIN");
+      const exec: Executor = async (sql, params) => {
+        const r = await client.query(sql, params.map(normalizeParam));
+        return { rows: r.rows as Record<string, unknown>[], rowCount: r.rowCount ?? 0 };
+      };
+      const out = await txStore.run(exec, fn);
+      await client.query("COMMIT");
+      return out;
+    } catch (e) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        /* abaikan */
+      }
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+  // PGlite: satu koneksi — antrekan transaksi agar tidak bertumpuk
+  const doTx = async (): Promise<T> => {
+    let out!: T;
+    await st.pglite!.transaction(async (t) => {
+      const exec: Executor = async (sql, params) => {
+        const r = await t.query(sql, params.map(normalizeParam));
+        return { rows: r.rows as Record<string, unknown>[], rowCount: r.affectedRows ?? r.rows.length };
+      };
+      out = await txStore.run(exec, fn);
+    });
+    return out;
+  };
+  const chain = st.txChain.then(doTx, doTx);
+  st.txChain = chain.catch(() => undefined);
+  return chain;
 }
 
 export function hashPassword(password: string): string {
@@ -77,330 +610,54 @@ export function verifyPassword(password: string, stored: string): boolean {
   }
 }
 
-export function settingGet(key: string, fallback = ""): string {
-  const row = get<{ value: string }>("SELECT value FROM settings WHERE key = ?", key);
+export async function settingGet(key: string, fallback = ""): Promise<string> {
+  const row = await get<{ value: string }>("SELECT value FROM settings WHERE key = ?", key);
   return row?.value ?? fallback;
 }
 
-export function settingSet(key: string, value: string) {
-  run(
+export async function settingSet(key: string, value: string): Promise<void> {
+  await run(
     "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     key,
     value
   );
 }
 
-export function nextNumber(prefix: string, pad = 4): string {
-  const db = getDb();
-  const row = db.prepare("SELECT value FROM counters WHERE key = ?").get(prefix) as { value: number } | undefined;
+export async function nextNumber(prefix: string, pad = 4): Promise<string> {
+  const row = await get<{ value: number }>("SELECT value FROM counters WHERE key = ?", prefix);
   const next = (row ? Number(row.value) : 0) + 1;
-  db.prepare(
-    "INSERT INTO counters (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-  ).run(prefix, next);
+  await run(
+    "INSERT INTO counters (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    prefix,
+    next
+  );
   return String(next).padStart(pad, "0");
 }
 
-export function logActivity(user: string, action: string, detail = "") {
+export async function logActivity(user: string, action: string, detail = ""): Promise<void> {
   try {
-    run("INSERT INTO activity_log (user, action, detail, created_at) VALUES (?, ?, ?, ?)", user, action, detail, new Date().toISOString());
+    await run(
+      'INSERT INTO activity_log ("user", action, detail, created_at) VALUES (?, ?, ?, ?)',
+      user,
+      action,
+      detail,
+      new Date().toISOString()
+    );
   } catch {
     /* pencatatan log tidak boleh menggagalkan operasi utama */
   }
 }
 
-function ensureColumn(db: DatabaseSync, table: string, column: string, ddl: string) {
-  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-  if (cols.some((c) => c.name === column)) return;
-  db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+/** Dialek database aktif — untuk diagnosa/pengujian. */
+export function dbDialect(): "postgres" {
+  return "postgres";
 }
 
-function migrate(db: DatabaseSync) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
-    CREATE TABLE IF NOT EXISTS counters (key TEXT PRIMARY KEY, value INTEGER NOT NULL DEFAULT 0);
-
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      username TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL,
-      name TEXT NOT NULL DEFAULT '',
-      email TEXT NOT NULL DEFAULT '',
-      role TEXT NOT NULL DEFAULT 'staff',
-      active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT '',
-      last_login TEXT NOT NULL DEFAULT ''
-    );
-
-    CREATE TABLE IF NOT EXISTS company (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      name TEXT NOT NULL DEFAULT '',
-      legal_name TEXT NOT NULL DEFAULT '',
-      npwp TEXT NOT NULL DEFAULT '',
-      address TEXT NOT NULL DEFAULT '',
-      city TEXT NOT NULL DEFAULT '',
-      province TEXT NOT NULL DEFAULT '',
-      postal_code TEXT NOT NULL DEFAULT '',
-      phone TEXT NOT NULL DEFAULT '',
-      email TEXT NOT NULL DEFAULT '',
-      website TEXT NOT NULL DEFAULT '',
-      founded TEXT NOT NULL DEFAULT '',
-      director_name TEXT NOT NULL DEFAULT '',
-      director_title TEXT NOT NULL DEFAULT '',
-      bank_name TEXT NOT NULL DEFAULT '',
-      bank_account TEXT NOT NULL DEFAULT '',
-      bank_holder TEXT NOT NULL DEFAULT '',
-      npwp_address TEXT NOT NULL DEFAULT '',
-      default_tax_rate REAL NOT NULL DEFAULT 11,
-      invoice_prefix TEXT NOT NULL DEFAULT 'INV',
-      receipt_prefix TEXT NOT NULL DEFAULT 'KWT',
-      letter_prefix TEXT NOT NULL DEFAULT 'SRT',
-      quote_prefix TEXT NOT NULL DEFAULT 'PNW',
-      delivery_prefix TEXT NOT NULL DEFAULT 'SJ',
-      notes TEXT NOT NULL DEFAULT '',
-      updated_at TEXT NOT NULL DEFAULT ''
-    );
-
-    CREATE TABLE IF NOT EXISTS brands (
-      key TEXT PRIMARY KEY,
-      data TEXT NOT NULL DEFAULT '{}'
-    );
-
-    CREATE TABLE IF NOT EXISTS contacts (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      code TEXT NOT NULL DEFAULT '',
-      name TEXT NOT NULL,
-      type TEXT NOT NULL DEFAULT 'customer',
-      company_name TEXT NOT NULL DEFAULT '',
-      email TEXT NOT NULL DEFAULT '',
-      phone TEXT NOT NULL DEFAULT '',
-      address TEXT NOT NULL DEFAULT '',
-      city TEXT NOT NULL DEFAULT '',
-      npwp TEXT NOT NULL DEFAULT '',
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT ''
-    );
-
-    CREATE TABLE IF NOT EXISTS products (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      sku TEXT NOT NULL DEFAULT '',
-      name TEXT NOT NULL,
-      category TEXT NOT NULL DEFAULT 'jasa',
-      unit TEXT NOT NULL DEFAULT 'paket',
-      price REAL NOT NULL DEFAULT 0,
-      cost REAL NOT NULL DEFAULT 0,
-      stock REAL NOT NULL DEFAULT 0,
-      min_stock REAL NOT NULL DEFAULT 0,
-      taxable INTEGER NOT NULL DEFAULT 1,
-      description TEXT NOT NULL DEFAULT '',
-      active INTEGER NOT NULL DEFAULT 1
-    );
-
-    CREATE TABLE IF NOT EXISTS accounts (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      code TEXT NOT NULL UNIQUE,
-      name TEXT NOT NULL,
-      type TEXT NOT NULL,
-      normal TEXT NOT NULL,
-      group_name TEXT NOT NULL DEFAULT '',
-      is_cash INTEGER NOT NULL DEFAULT 0,
-      opening_balance REAL NOT NULL DEFAULT 0,
-      system INTEGER NOT NULL DEFAULT 0,
-      active INTEGER NOT NULL DEFAULT 1
-    );
-
-    CREATE TABLE IF NOT EXISTS taxes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      rate REAL NOT NULL DEFAULT 0,
-      type TEXT NOT NULL DEFAULT 'ppn',
-      active INTEGER NOT NULL DEFAULT 1
-    );
-
-    CREATE TABLE IF NOT EXISTS documents (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      kind TEXT NOT NULL,
-      doc_no TEXT NOT NULL,
-      brand TEXT NOT NULL DEFAULT '',
-      doc_date TEXT NOT NULL DEFAULT '',
-      due_date TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'draft',
-      contact_id INTEGER,
-      title TEXT NOT NULL DEFAULT '',
-      subject TEXT NOT NULL DEFAULT '',
-      ref_no TEXT NOT NULL DEFAULT '',
-      items TEXT NOT NULL DEFAULT '[]',
-      subtotal REAL NOT NULL DEFAULT 0,
-      discount_total REAL NOT NULL DEFAULT 0,
-      tax_total REAL NOT NULL DEFAULT 0,
-      total REAL NOT NULL DEFAULT 0,
-      paid REAL NOT NULL DEFAULT 0,
-      notes TEXT NOT NULL DEFAULT '',
-      terms TEXT NOT NULL DEFAULT '',
-      meta TEXT NOT NULL DEFAULT '{}',
-      source_id INTEGER,
-      created_at TEXT NOT NULL DEFAULT '',
-      updated_at TEXT NOT NULL DEFAULT ''
-    );
-    CREATE INDEX IF NOT EXISTS idx_documents_kind ON documents(kind);
-    CREATE INDEX IF NOT EXISTS idx_documents_contact ON documents(contact_id);
-
-    CREATE TABLE IF NOT EXISTS payments (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      document_id INTEGER NOT NULL,
-      brand TEXT NOT NULL DEFAULT '',
-      pay_date TEXT NOT NULL DEFAULT '',
-      amount REAL NOT NULL DEFAULT 0,
-      method TEXT NOT NULL DEFAULT 'Transfer Bank',
-      account_code TEXT NOT NULL DEFAULT '11020',
-      reference TEXT NOT NULL DEFAULT '',
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT ''
-    );
-
-    CREATE TABLE IF NOT EXISTS transactions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      kind TEXT NOT NULL,
-      trx_no TEXT NOT NULL DEFAULT '',
-      trx_date TEXT NOT NULL DEFAULT '',
-      brand TEXT NOT NULL DEFAULT '',
-      contact_id INTEGER,
-      category TEXT NOT NULL DEFAULT '',
-      account_code TEXT NOT NULL DEFAULT '11010',
-      amount REAL NOT NULL DEFAULT 0,
-      payment_method TEXT NOT NULL DEFAULT '',
-      reference TEXT NOT NULL DEFAULT '',
-      description TEXT NOT NULL DEFAULT '',
-      doc_id INTEGER,
-      created_at TEXT NOT NULL DEFAULT ''
-    );
-    CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(trx_date);
-
-    CREATE TABLE IF NOT EXISTS journals (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      je_no TEXT NOT NULL,
-      je_date TEXT NOT NULL DEFAULT '',
-      memo TEXT NOT NULL DEFAULT '',
-      ref TEXT NOT NULL DEFAULT '',
-      source TEXT NOT NULL DEFAULT 'manual',
-      source_id INTEGER,
-      status TEXT NOT NULL DEFAULT 'posted',
-      created_at TEXT NOT NULL DEFAULT ''
-    );
-    CREATE TABLE IF NOT EXISTS journal_lines (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      journal_id INTEGER NOT NULL,
-      account_code TEXT NOT NULL,
-      debit REAL NOT NULL DEFAULT 0,
-      credit REAL NOT NULL DEFAULT 0,
-      memo TEXT NOT NULL DEFAULT ''
-    );
-    CREATE INDEX IF NOT EXISTS idx_journal_lines_journal ON journal_lines(journal_id);
-    CREATE INDEX IF NOT EXISTS idx_journal_lines_account ON journal_lines(account_code);
-
-    CREATE TABLE IF NOT EXISTS letters (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      letter_no TEXT NOT NULL,
-      brand TEXT NOT NULL DEFAULT 'bestari-kids',
-      letter_date TEXT NOT NULL DEFAULT '',
-      type TEXT NOT NULL DEFAULT 'surat_resmi',
-      recipient TEXT NOT NULL DEFAULT '',
-      recipient_address TEXT NOT NULL DEFAULT '',
-      subject TEXT NOT NULL DEFAULT '',
-      body TEXT NOT NULL DEFAULT '',
-      meta TEXT NOT NULL DEFAULT '{}',
-      created_at TEXT NOT NULL DEFAULT '',
-      updated_at TEXT NOT NULL DEFAULT ''
-    );
-
-    CREATE TABLE IF NOT EXISTS assets (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      category TEXT NOT NULL DEFAULT 'Peralatan Kantor',
-      purchase_date TEXT NOT NULL DEFAULT '',
-      cost REAL NOT NULL DEFAULT 0,
-      salvage REAL NOT NULL DEFAULT 0,
-      life_months INTEGER NOT NULL DEFAULT 48,
-      account_code TEXT NOT NULL DEFAULT '12100',
-      notes TEXT NOT NULL DEFAULT '',
-      dep_months INTEGER NOT NULL DEFAULT 0,
-      active INTEGER NOT NULL DEFAULT 1
-    );
-
-    CREATE TABLE IF NOT EXISTS ledgers (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      brand TEXT NOT NULL,
-      name TEXT NOT NULL,
-      publisher TEXT NOT NULL DEFAULT '',
-      frequency TEXT NOT NULL DEFAULT 'Bulanan',
-      circulation INTEGER NOT NULL DEFAULT 0,
-      readers INTEGER NOT NULL DEFAULT 0,
-      audience_note TEXT NOT NULL DEFAULT '',
-      active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT ''
-    );
-
-    CREATE TABLE IF NOT EXISTS ad_slots (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      brand TEXT NOT NULL,
-      code TEXT NOT NULL,
-      name TEXT NOT NULL,
-      placement TEXT NOT NULL DEFAULT '',
-      size TEXT NOT NULL DEFAULT '',
-      width INTEGER NOT NULL DEFAULT 0,
-      height INTEGER NOT NULL DEFAULT 0,
-      rate REAL NOT NULL DEFAULT 0,
-      unit TEXT NOT NULL DEFAULT '/ bulan',
-      active INTEGER NOT NULL DEFAULT 1,
-      sort INTEGER NOT NULL DEFAULT 0,
-      note TEXT NOT NULL DEFAULT ''
-    );
-
-    CREATE TABLE IF NOT EXISTS packages (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      brand TEXT NOT NULL,
-      name TEXT NOT NULL,
-      tier TEXT NOT NULL DEFAULT '',
-      price REAL NOT NULL DEFAULT 0,
-      period TEXT NOT NULL DEFAULT '/ bulan',
-      description TEXT NOT NULL DEFAULT '',
-      items TEXT NOT NULL DEFAULT '[]',
-      featured INTEGER NOT NULL DEFAULT 0,
-      active INTEGER NOT NULL DEFAULT 1,
-      sort INTEGER NOT NULL DEFAULT 0,
-      moment_detail TEXT NOT NULL DEFAULT ''
-    );
-
-    CREATE TABLE IF NOT EXISTS ad_deals (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      deal_no TEXT NOT NULL,
-      brand TEXT NOT NULL,
-      contact_id INTEGER,
-      package_id INTEGER,
-      slot_ids TEXT NOT NULL DEFAULT '[]',
-      title TEXT NOT NULL DEFAULT '',
-      start_date TEXT NOT NULL DEFAULT '',
-      end_date TEXT NOT NULL DEFAULT '',
-      value REAL NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT 'draft',
-      notes TEXT NOT NULL DEFAULT '',
-      doc_id INTEGER,
-      created_at TEXT NOT NULL DEFAULT ''
-    );
-
-    CREATE TABLE IF NOT EXISTS activity_log (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user TEXT NOT NULL DEFAULT '',
-      action TEXT NOT NULL DEFAULT '',
-      detail TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT ''
-    );
-  `);
-  ensureColumn(db, "packages", "moment_detail", "TEXT NOT NULL DEFAULT ''");
-}
-
-// ── Seed dipisah ke modul tersendiri agar mudah dibaca ──
-function seedIfEmpty(db: DatabaseSync) {
-  const flag = db.prepare("SELECT value FROM settings WHERE key = 'seeded'").get() as { value: string } | undefined;
-  if (flag?.value === "1") return;
-  runSeed();
+/** Tutup koneksi (dipakai skrip/CLI). */
+export async function closeDb(): Promise<void> {
+  const st = globalThis.__admBestariDbState;
+  if (!st) return;
+  if (st.pool) await st.pool.end();
+  if (st.pglite) await st.pglite.close();
+  globalThis.__admBestariDbState = undefined;
 }

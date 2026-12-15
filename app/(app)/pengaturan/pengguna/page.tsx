@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   const session = await getSession();
-  const users = all<{ id: number; username: string; name: string; email: string; role: string; active: number; created_at: string }>(
+  const users = await all<{ id: number; username: string; name: string; email: string; role: string; active: number; created_at: string }>(
     "SELECT id, username, name, email, role, active, created_at FROM users ORDER BY id"
   );
   const isSuper = session?.role === "super_admin";

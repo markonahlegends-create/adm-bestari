@@ -2,23 +2,23 @@ import { getCompany, getBrands, listContacts, listProducts, listAccounts, listDo
 import { all } from "@/lib/db";
 import type { InvoiceItem } from "@/lib/types";
 
-export function loadWorkspaceData() {
-  const company = getCompany();
-  const brands = getBrands();
-  const contacts = listContacts();
-  const products = listProducts();
-  const accounts = listAccounts();
+export async function loadWorkspaceData() {
+  const company = await getCompany();
+  const brands = await getBrands();
+  const contacts = await listContacts();
+  const products = await listProducts();
+  const accounts = await listAccounts();
   return { company, brands, contacts, products, accounts };
 }
 
-export function loadDocPage(id: number) {
-  const doc = getDocument(id);
+export async function loadDocPage(id: number) {
+  const doc = await getDocument(id);
   if (!doc) return null;
-  const payments = all<{ id: number; pay_date: string; amount: number; method: string; account_code: string; reference: string; notes: string }>(
+  const payments = await all<{ id: number; pay_date: string; amount: number; method: string; account_code: string; reference: string; notes: string }>(
     "SELECT id, pay_date, amount, method, account_code, reference, notes FROM payments WHERE document_id = ? ORDER BY pay_date, id",
     id
   );
-  return { doc, payments, ...loadWorkspaceData() };
+  return { doc, payments, ...(await loadWorkspaceData()) };
 }
 
 export function newDocRecord(kind: string) {

@@ -72,8 +72,8 @@ export async function requireSession(): Promise<SessionUser> {
   return s;
 }
 
-export function authenticate(username: string, password: string): SessionUser | null {
-  const row = get<{ id: number; username: string; password_hash: string; name: string; role: string; active: number }>(
+export async function authenticate(username: string, password: string): Promise<SessionUser | null> {
+  const row = await get<{ id: number; username: string; password_hash: string; name: string; role: string; active: number }>(
     "SELECT id, username, password_hash, name, role, active FROM users WHERE username = ?",
     username.trim().toLowerCase()
   );

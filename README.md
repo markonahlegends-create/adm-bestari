@@ -2,7 +2,7 @@
 
 Aplikasi web administrasi dan keuangan untuk **Bestari Media Group** — mengelola dua media: **Bestari Kids** (majalah digital seni, sastra, dan budaya anak) dan **Swara Bestari** (majalah digital seni, kebudayaan, dan pemikiran), berbasis di Cilegon, Banten.
 
-Dibangun dengan **Next.js 15 (App Router)**, **React 19**, **Tailwind CSS 4**, dan database **SQLite** bawaan Node (`node:sqlite`) — tanpa server database terpisah.
+Dibangun dengan **Next.js 15 (App Router)**, **React 19**, **Tailwind CSS 4**, dan database **PostgreSQL (Supabase)** melalui pustaka `pg`. Untuk pengembangan lokal tanpa server database, aplikasi otomatis memakai **PGlite** (PostgreSQL WASM) di `data/pglite`.
 
 ## Menjalankan
 
@@ -13,7 +13,13 @@ npm run dev      # http://localhost:3000 (bind 0.0.0.0)
 npm run build && npm start
 ```
 
-Database dibuat otomatis di `data/adm-bestari.db` dan diisi data contoh pada permintaan pertama. Hapus file DB (dan `-wal`/`-shm`) untuk mengulang seed dari nol. Lokasi DB dapat diubah lewat env `ADM_BESTARI_DB`.
+### Basis data
+
+- **Produksi / Vercel**: isi env `DATABASE_URL` dengan connection string PostgreSQL Supabase (disarankan pooler Supavisor, port `6543`, user format `nama_role.proyek_ref`). Skema default `adm_bestari` dapat diganti lewat `PG_SCHEMA`. Saat permintaan pertama, aplikasi otomatis membuat skema + seluruh tabel, lalu mengisi data contoh.
+- **Lokal / preview** (tanpa `DATABASE_URL`): memakai PGlite di `data/pglite`. Hapus folder tersebut untuk mengulang seed dari nol.
+- Backup data tersedia di menu **Pengaturan → Data & Cadangan** (ekspor JSON seluruh tabel).
+
+Variabel lingkungan lain: `AUTH_SECRET` (kunci penandatangan cookie sesi — wajib diisi di produksi).
 
 **Akun bawaan**
 

@@ -19,9 +19,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
   const prevYm = addMonths(`${ym}-01`, -1).slice(0, 7);
   const prev = monthPeriod(prevYm);
 
-  const cur = profitLoss(from, to);
-  const before = profitLoss(prev.from, prev.to);
-  const company = getCompany();
+  const cur = await profitLoss(from, to);
+  const before = await profitLoss(prev.from, prev.to);
+  const company = await getCompany();
 
   const prevMap = new Map<string, number>();
   for (const r of [...before.revenue, ...before.cogs, ...before.opex]) prevMap.set(r.code, r.amount);

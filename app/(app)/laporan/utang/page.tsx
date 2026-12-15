@@ -9,8 +9,8 @@ export const metadata = { title: "Utang Usaha" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const rows = payableSummary();
-  const company = getCompany();
+  const rows = await payableSummary();
+  const company = await getCompany();
   const total = rows.reduce((s, r) => s + r.outstanding, 0);
   const overdue = rows.filter((r) => r.overdue_days > 0);
   const today = new Date();

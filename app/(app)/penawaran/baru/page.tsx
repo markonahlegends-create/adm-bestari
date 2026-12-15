@@ -6,7 +6,7 @@ export const metadata = { title: "Buat Penawaran" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const data = loadWorkspaceData();
+  const data = await loadWorkspaceData();
   return (
     <>
       <PageTop title="Buat Penawaran" subtitle="Penawaran (Quote)" />

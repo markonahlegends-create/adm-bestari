@@ -9,7 +9,7 @@ export const metadata = { title: "Profil Perusahaan" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const company = getCompany();
+  const company = await getCompany();
   const session = await getSession();
   const isSuper = session?.role === "super_admin";
 

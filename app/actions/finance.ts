@@ -27,62 +27,66 @@ async function saveTransaction_impl(input: {
   const session = await requireSession();
   const year = (input.trx_date || new Date().toISOString()).slice(0, 4);
   const amount = Number(input.amount) || 0;
+  const txBrand = String(input.brand || "");
+  const txPayMethod = String(input.payment_method || "");
+  const txRef = String(input.reference || "");
+  const txDesc = String(input.description || "");
   if (amount <= 0) throw new Error("Jumlah transaksi harus lebih dari nol.");
   if (!input.trx_date) throw new Error("Tanggal transaksi wajib diisi.");
   if (input.kind !== "income" && input.kind !== "expense") throw new Error("Jenis transaksi tidak dikenal.");
-  const catRow = get<{ id: number }>("SELECT id FROM accounts WHERE code = ?", input.category);
+  const catRow = await get<{ id: number }>("SELECT id FROM accounts WHERE code = ?", input.category);
   if (!catRow) throw new Error("Akun beban/pendapatan tidak ditemukan.");
-  const cashRow = get<{ id: number }>("SELECT id FROM accounts WHERE code = ?", input.account_code);
+  const cashRow = await get<{ id: number }>("SELECT id FROM accounts WHERE code = ?", input.account_code);
   if (!cashRow) throw new Error("Akun kas/bank tidak ditemukan.");
   let id = input.id ?? 0;
   let trxNo = "";
   if (id) {
-    const old = get<{ trx_no: string; doc_id: number | null }>("SELECT trx_no, doc_id FROM transactions WHERE id = ?", id);
+    const old = await get<{ trx_no: string; doc_id: number | null }>("SELECT trx_no, doc_id FROM transactions WHERE id = ?", id);
     if (!old) throw new Error("Transaksi tidak ditemukan.");
     trxNo = old.trx_no;
     if (old.doc_id) {
       throw new Error("Transaksi pembayaran invoice tidak dapat diubah dari halaman ini. Ubah melalui dokumen invoice.");
     }
-    run(
+    await run(
       `UPDATE transactions SET kind=?, trx_date=?, brand=?, contact_id=?, category=?, account_code=?, amount=?, payment_method=?, reference=?, description=? WHERE id=?`,
-      input.kind, input.trx_date, input.brand, input.contact_id, input.category, input.account_code, amount, input.payment_method, input.reference, input.description, id
+      input.kind, input.trx_date, txBrand, input.contact_id, input.category, input.account_code, amount, txPayMethod, txRef, txDesc, id
     );
   } else {
     const key = `TRX-${year}`;
-    const used = all<{ trx_no: string }>("SELECT trx_no FROM transactions WHERE trx_no LIKE ?", `${key}-%`);
+    const used = await all<{ trx_no: string }>("SELECT trx_no FROM transactions WHERE trx_no LIKE ?", `${key}-%`);
     let maxUsed = 0;
     for (const r of used) {
       const tail = Number(String(r.trx_no).slice(key.length + 1));
       if (Number.isFinite(tail) && tail > maxUsed) maxUsed = tail;
     }
     trxNo = `${key}-${String(maxUsed + 1).padStart(4, "0")}`;
-    const r = run(
+    const r = await run(
       `INSERT INTO transactions (kind, trx_no, trx_date, brand, contact_id, category, account_code, amount, payment_method, reference, description, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      input.kind, trxNo, input.trx_date, input.brand, input.contact_id, input.category, input.account_code, amount, input.payment_method, input.reference, input.description, new Date().toISOString()
+      input.kind, trxNo, input.trx_date, txBrand, input.contact_id, input.category, input.account_code, amount, txPayMethod, txRef, txDesc, new Date().toISOString()
     );
     id = r.lastInsertRowid;
   }
-  journalForTransaction({ id, kind: input.kind, trx_no: trxNo, trx_date: input.trx_date, account_code: input.account_code, category: input.category, amount, description: input.description });
-  logActivity(session.username, input.id ? "ubah transaksi" : "catat transaksi", trxNo);
+  await journalForTransaction({ id, kind: input.kind, trx_no: trxNo, trx_date: input.trx_date, account_code: input.account_code, category: input.category, amount, description: txDesc });
+  await logActivity(session.username, input.id ? "ubah transaksi" : "catat transaksi", trxNo);
   revalidatePath("/dashboard");
   revalidatePath("/keuangan/transaksi");
 }
 
 async function deleteTransaction_impl(id: number) {
   const session = await requireSession();
-  const trx = get<{ trx_no: string; doc_id: number | null }>("SELECT trx_no, doc_id FROM transactions WHERE id = ?", id);
+  const trx = await get<{ trx_no: string; doc_id: number | null }>("SELECT trx_no, doc_id FROM transactions WHERE id = ?", id);
   if (!trx) return;
   if (trx.doc_id) {
     // transaksi hasil pembayaran dokumen: hapus payment & jurnalnya
-    deleteJournalsBySource("payment", trx.doc_id);
-    run("DELETE FROM payments WHERE id = ?", trx.doc_id);
-    run("UPDATE documents SET paid = MAX(0, paid - COALESCE((SELECT amount FROM transactions WHERE id = ?), 0)) WHERE id = (SELECT document_id FROM payments WHERE id = ?)", id, trx.doc_id);
+    await deleteJournalsBySource("payment", trx.doc_id);
+    await run("DELETE FROM payments WHERE id = ?", trx.doc_id);
+    await run("UPDATE documents SET paid = MAX(0, paid - COALESCE((SELECT amount FROM transactions WHERE id = ?), 0)) WHERE id = (SELECT document_id FROM payments WHERE id = ?)", id, trx.doc_id);
   } else {
-    deleteJournalsBySource("transaction", id);
+    await deleteJournalsBySource("transaction", id);
   }
-  run("DELETE FROM transactions WHERE id = ?", id);
-  logActivity(session.username, "hapus transaksi", trx.trx_no);
+  await run("DELETE FROM transactions WHERE id = ?", id);
+  await logActivity(session.username, "hapus transaksi", trx.trx_no);
   revalidatePath("/dashboard");
   revalidatePath("/keuangan/transaksi");
 }
@@ -96,41 +100,42 @@ async function saveAccount_impl(input: { id?: number; code: string; name: string
   if (!code || !name) throw new Error("Kode dan nama akun wajib diisi.");
   if (!["aset", "kewajiban", "ekuitas", "pendapatan", "beban"].includes(input.type)) throw new Error("Tipe akun tidak valid.");
   if (!["debit", "kredit"].includes(input.normal)) throw new Error("Saldo normal tidak valid.");
+  const grp = String(input.group_name || "");
   if (input.id) {
-    const current = get<{ id: number }>("SELECT id FROM accounts WHERE id = ?", input.id);
+    const current = await get<{ id: number }>("SELECT id FROM accounts WHERE id = ?", input.id);
     if (!current) throw new Error("Akun tidak ditemukan.");
-    const clash = get<{ id: number }>("SELECT id FROM accounts WHERE code = ? AND id <> ?", code, input.id);
+    const clash = await get<{ id: number }>("SELECT id FROM accounts WHERE code = ? AND id <> ?", code, input.id);
     if (clash) throw new Error(`Kode akun ${code} sudah dipakai akun lain.`);
     if (input.opening_balance !== undefined && Number.isFinite(Number(input.opening_balance))) {
-      run("UPDATE accounts SET code=?, name=?, type=?, normal=?, group_name=?, is_cash=?, opening_balance=? WHERE id=?",
-        code, name, input.type, input.normal, input.group_name, input.is_cash ? 1 : 0, Number(input.opening_balance) || 0, input.id);
+      await run("UPDATE accounts SET code=?, name=?, type=?, normal=?, group_name=?, is_cash=?, opening_balance=? WHERE id=?",
+        code, name, input.type, input.normal, grp, input.is_cash ? 1 : 0, Number(input.opening_balance) || 0, input.id);
     } else {
-      run("UPDATE accounts SET code=?, name=?, type=?, normal=?, group_name=?, is_cash=? WHERE id=?", code, name, input.type, input.normal, input.group_name, input.is_cash ? 1 : 0, input.id);
+      await run("UPDATE accounts SET code=?, name=?, type=?, normal=?, group_name=?, is_cash=? WHERE id=?", code, name, input.type, input.normal, grp, input.is_cash ? 1 : 0, input.id);
     }
     // Jika kode akun berubah dan akun belum punya mutasi, ikut pindahkan referensi akun pada produk (jika ada)
   } else {
-    const exists = get<{ id: number }>("SELECT id FROM accounts WHERE code = ?", code);
+    const exists = await get<{ id: number }>("SELECT id FROM accounts WHERE code = ?", code);
     if (exists) throw new Error(`Kode akun ${code} sudah dipakai.`);
-    run("INSERT INTO accounts (code, name, type, normal, group_name, is_cash, opening_balance, active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)", code, name, input.type, input.normal, input.group_name, input.is_cash ? 1 : 0, Number(input.opening_balance) || 0);
+    await run("INSERT INTO accounts (code, name, type, normal, group_name, is_cash, opening_balance, active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)", code, name, input.type, input.normal, grp, input.is_cash ? 1 : 0, Number(input.opening_balance) || 0);
   }
-  logActivity(session.username, input.id ? "ubah akun" : "tambah akun", `${code} ${name}`);
+  await logActivity(session.username, input.id ? "ubah akun" : "tambah akun", `${code} ${name}`);
   revalidatePath("/keuangan/akun");
 }
 
 async function deleteAccount_impl(id: number) {
   const session = await requireSession();
   if (session.role === "staff") throw new Error("Hanya admin yang dapat menghapus bagan akun.");
-  const acct = get<{ id: number; code: string; name: string; system: number }>("SELECT id, code, name, system FROM accounts WHERE id = ?", id);
+  const acct = await get<{ id: number; code: string; name: string; system: number }>("SELECT id, code, name, system FROM accounts WHERE id = ?", id);
   if (!acct) throw new Error("Akun tidak ditemukan.");
   if (acct.system) throw new Error("Akun bawaan sistem tidak dapat dihapus. Nonaktifkan saja.");
-  const used = get<{ c: number }>("SELECT COUNT(*) AS c FROM journal_lines WHERE account_code = ?", acct.code)?.c ?? 0;
+  const used = (await get<{ c: number }>("SELECT COUNT(*) AS c FROM journal_lines WHERE account_code = ?", acct.code))?.c ?? 0;
   if (used > 0) throw new Error("Akun sudah memiliki mutasi jurnal sehingga tidak dapat dihapus. Nonaktifkan saja.");
-  const usedTrx = get<{ c: number }>("SELECT COUNT(*) AS c FROM transactions WHERE account_code = ? OR category = ?", acct.code, acct.code)?.c ?? 0;
+  const usedTrx = (await get<{ c: number }>("SELECT COUNT(*) AS c FROM transactions WHERE account_code = ? OR category = ?", acct.code, acct.code))?.c ?? 0;
   if (usedTrx > 0) throw new Error("Akun dipakai pada transaksi kas & bank sehingga tidak dapat dihapus. Nonaktifkan saja.");
-  const usedProd = get<{ c: number }>("SELECT COUNT(*) AS c FROM assets WHERE account_code = ?", acct.code)?.c ?? 0;
+  const usedProd = (await get<{ c: number }>("SELECT COUNT(*) AS c FROM assets WHERE account_code = ?", acct.code))?.c ?? 0;
   if (usedProd > 0) throw new Error("Akun dipakai pada data aset tetap sehingga tidak dapat dihapus.");
-  run("DELETE FROM accounts WHERE id = ?", id);
-  logActivity(session.username, "hapus akun", `${acct.code} ${acct.name}`);
+  await run("DELETE FROM accounts WHERE id = ?", id);
+  await logActivity(session.username, "hapus akun", `${acct.code} ${acct.name}`);
   revalidatePath("/keuangan/akun");
 }
 
@@ -141,23 +146,23 @@ async function saveManualJournal_impl(input: { je_date: string; memo: string; re
   if (lines.length < 2) throw new Error("Jurnal membutuhkan minimal dua baris.");
   if (!input.je_date) throw new Error("Tanggal jurnal wajib diisi.");
   for (const l of lines) {
-    const acct = get<{ id: number }>("SELECT id FROM accounts WHERE code = ?", l.account_code);
+    const acct = await get<{ id: number }>("SELECT id FROM accounts WHERE code = ?", l.account_code);
     if (!acct) throw new Error(`Akun ${l.account_code || "(kosong)"} tidak ditemukan.`);
   }
-  const id = postJournal({ je_date: input.je_date, memo: input.memo || "Jurnal manual", ref: input.ref, source: "manual", lines });
-  logActivity(session.username, "jurnal manual", input.memo);
+  const id = await postJournal({ je_date: input.je_date, memo: input.memo || "Jurnal manual", ref: input.ref, source: "manual", lines });
+  await logActivity(session.username, "jurnal manual", input.memo);
   revalidatePath("/keuangan/jurnal");
   return { id };
 }
 
 async function deleteManualJournal_impl(id: number) {
   const session = await requireSession();
-  const j = get<{ source: string; je_no: string }>("SELECT source, je_no FROM journals WHERE id = ?", id);
+  const j = await get<{ source: string; je_no: string }>("SELECT source, je_no FROM journals WHERE id = ?", id);
   if (!j) return;
   if (j.source !== "manual") throw new Error("Jurnal otomatis dari dokumen tidak dapat dihapus dari sini. Hapus/ubah dokumen sumbernya.");
-  run("DELETE FROM journal_lines WHERE journal_id = ?", id);
-  run("DELETE FROM journals WHERE id = ?", id);
-  logActivity(session.username, "hapus jurnal", j.je_no);
+  await run("DELETE FROM journal_lines WHERE journal_id = ?", id);
+  await run("DELETE FROM journals WHERE id = ?", id);
+  await logActivity(session.username, "hapus jurnal", j.je_no);
   revalidatePath("/keuangan/jurnal");
 }
 
@@ -172,23 +177,25 @@ async function saveAsset_impl(input: { id?: number; name: string; category: stri
   const salvage = Math.max(0, Number(input.salvage) || 0);
   if (salvage >= cost) throw new Error("Nilai residu harus lebih kecil dari harga perolehan.");
   const life = Math.max(1, Number(input.life_months) || 48);
-  const acctRow = get<{ id: number }>("SELECT id FROM accounts WHERE code = ?", input.account_code);
+  const assetCat = String(input.category || "Peralatan Kantor");
+  const assetNotes = String(input.notes || "");
+  const acctRow = await get<{ id: number }>("SELECT id FROM accounts WHERE code = ?", input.account_code);
   if (!acctRow) throw new Error("Akun aset tidak ditemukan.");
   if (input.id) {
-    const old = get<{ id: number; name: string }>("SELECT id, name FROM assets WHERE id = ?", input.id);
+    const old = await get<{ id: number; name: string }>("SELECT id, name FROM assets WHERE id = ?", input.id);
     if (!old) throw new Error("Aset tidak ditemukan.");
-    run("UPDATE assets SET name=?, category=?, purchase_date=?, cost=?, salvage=?, life_months=?, account_code=?, notes=? WHERE id=?",
-      name, input.category, input.purchase_date, cost, salvage, life, input.account_code, input.notes, input.id);
+    await run("UPDATE assets SET name=?, category=?, purchase_date=?, cost=?, salvage=?, life_months=?, account_code=?, notes=? WHERE id=?",
+      name, assetCat, input.purchase_date, cost, salvage, life, input.account_code, assetNotes, input.id);
     // Selaraskan jurnal perolehan dengan data terbaru
-    journalForAssetPurchase({ id: input.id, name, purchase_date: input.purchase_date, cost, account_code: input.account_code });
-    logActivity(session.username, "ubah aset", name);
+    await journalForAssetPurchase({ id: input.id, name, purchase_date: input.purchase_date, cost, account_code: input.account_code });
+    await logActivity(session.username, "ubah aset", name);
   } else {
-    const r = run(
+    const r = await run(
       "INSERT INTO assets (name, category, purchase_date, cost, salvage, life_months, account_code, notes, dep_months, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1)",
-      name, input.category, input.purchase_date, cost, salvage, life, input.account_code, input.notes
+      name, assetCat, input.purchase_date, cost, salvage, life, input.account_code, assetNotes
     );
-    journalForAssetPurchase({ id: r.lastInsertRowid, name, purchase_date: input.purchase_date, cost, account_code: input.account_code });
-    logActivity(session.username, "tambah aset", name);
+    await journalForAssetPurchase({ id: r.lastInsertRowid, name, purchase_date: input.purchase_date, cost, account_code: input.account_code });
+    await logActivity(session.username, "tambah aset", name);
   }
   revalidatePath("/keuangan/aset");
   revalidatePath("/dashboard");
@@ -196,20 +203,20 @@ async function saveAsset_impl(input: { id?: number; name: string; category: stri
 
 async function deleteAsset_impl(id: number) {
   const session = await requireSession();
-  const asset = get<{ name: string }>("SELECT name FROM assets WHERE id = ?", id);
-  deleteJournalsBySource("asset", id);
+  const asset = await get<{ name: string }>("SELECT name FROM assets WHERE id = ?", id);
+  await deleteJournalsBySource("asset", id);
   // Hapus juga seluruh jurnal penyusutan milik aset ini (source_id = id*1000 + urutan bulan)
-  const dep = all<{ source_id: number }>("SELECT source_id FROM journals WHERE source = 'depreciation' AND source_id BETWEEN ? AND ?", id * 1000, id * 1000 + 999);
-  for (const d of dep) deleteJournalsBySource("depreciation", d.source_id);
-  run("DELETE FROM assets WHERE id = ?", id);
-  logActivity(session.username, "hapus aset", asset?.name ?? String(id));
+  const dep = await all<{ source_id: number }>("SELECT source_id FROM journals WHERE source = 'depreciation' AND source_id BETWEEN ? AND ?", id * 1000, id * 1000 + 999);
+  for (const d of dep) await deleteJournalsBySource("depreciation", d.source_id);
+  await run("DELETE FROM assets WHERE id = ?", id);
+  await logActivity(session.username, "hapus aset", asset?.name ?? String(id));
   revalidatePath("/keuangan/aset");
   revalidatePath("/dashboard");
 }
 
 async function runDepreciation_impl(assetId: number, months = 1) {
   const session = await requireSession();
-  const asset = get<{ id: number; name: string; purchase_date: string; cost: number; salvage: number; life_months: number; dep_months: number }>("SELECT * FROM assets WHERE id = ?", assetId);
+  const asset = await get<{ id: number; name: string; purchase_date: string; cost: number; salvage: number; life_months: number; dep_months: number }>("SELECT * FROM assets WHERE id = ?", assetId);
   if (!asset) throw new Error("Aset tidak ditemukan.");
   const remaining = asset.life_months - asset.dep_months;
   const steps = Math.min(months, remaining);
@@ -218,9 +225,9 @@ async function runDepreciation_impl(assetId: number, months = 1) {
   for (let i = 0; i < steps; i++) {
     const monthIndex = asset.dep_months + i + 1;
     const jeDate = addMonths(asset.purchase_date, monthIndex);
-    const existing = get<{ id: number }>("SELECT id FROM journals WHERE source = 'depreciation' AND source_id = ?", asset.id * 1000 + asset.dep_months + i);
+    const existing = await get<{ id: number }>("SELECT id FROM journals WHERE source = 'depreciation' AND source_id = ?", asset.id * 1000 + asset.dep_months + i);
     if (existing) continue;
-    postJournal({
+    await postJournal({
       je_date: jeDate > new Date().toISOString().slice(0, 10) ? new Date().toISOString().slice(0, 10) : jeDate,
       memo: `Penyusutan ${asset.name} (bulan ke-${monthIndex})`,
       source: "depreciation",
@@ -231,8 +238,8 @@ async function runDepreciation_impl(assetId: number, months = 1) {
       ],
     });
   }
-  run("UPDATE assets SET dep_months = dep_months + ? WHERE id = ?", steps, assetId);
-  logActivity(session.username, "penyusutan aset", asset.name);
+  await run("UPDATE assets SET dep_months = dep_months + ? WHERE id = ?", steps, assetId);
+  await logActivity(session.username, "penyusutan aset", asset.name);
   revalidatePath("/keuangan/aset");
   revalidatePath("/dashboard");
   return { posted: perMonth * steps };
@@ -244,9 +251,9 @@ async function closeYear_impl(year: string) {
   if (session.role !== "super_admin") throw new Error("Hanya Super Admin yang dapat menutup tahun buku.");
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
-  const existing = get<{ id: number }>("SELECT id FROM journals WHERE source = 'closing' AND ref = ?", `CLOSE-${year}`);
+  const existing = await get<{ id: number }>("SELECT id FROM journals WHERE source = 'closing' AND ref = ?", `CLOSE-${year}`);
   if (existing) throw new Error(`Tahun buku ${year} sudah ditutup.`);
-  const pl = profitLoss(from, to);
+  const pl = await profitLoss(from, to);
   const net = pl.netProfit;
   if (Math.abs(net) < 0.01) throw new Error("Tidak ada laba/rugi untuk ditutup.");
   const lines: { account_code: string; debit: number; credit: number; memo: string }[] = [];
@@ -255,8 +262,8 @@ async function closeYear_impl(year: string) {
   for (const r of [...pl.cogs, ...pl.opex]) lines.push({ account_code: r.code, debit: 0, credit: r.amount, memo: `Penutupan ${year}` });
   if (net >= 0) lines.push({ account_code: "31200", debit: 0, credit: net, memo: `Laba ${year} → laba ditahan` });
   else lines.push({ account_code: "31200", debit: -net, credit: 0, memo: `Rugi ${year} → laba ditahan` });
-  postJournal({ je_date: to, memo: `Jurnal penutup tahun buku ${year}`, ref: `CLOSE-${year}`, source: "closing", lines });
-  logActivity(session.username, "tutup buku", year);
+  await postJournal({ je_date: to, memo: `Jurnal penutup tahun buku ${year}`, ref: `CLOSE-${year}`, source: "closing", lines });
+  await logActivity(session.username, "tutup buku", year);
   revalidatePath("/laporan");
   return { net };
 }
@@ -265,7 +272,7 @@ async function closeYear_impl(year: string) {
 async function markAllOverdue_impl() {
   await requireSession();
   const today = new Date().toISOString().slice(0, 10);
-  run(`UPDATE documents SET status = 'jatuh_tempo' WHERE kind = 'invoice' AND status IN ('terkirim','sebagian') AND due_date <> '' AND due_date < ? AND paid + 0.5 < total`, today);
+  await run(`UPDATE documents SET status = 'jatuh_tempo' WHERE kind = 'invoice' AND status IN ('terkirim','sebagian') AND due_date <> '' AND due_date < ? AND paid + 0.5 < total`, today);
   revalidatePath("/dashboard");
 }
 
@@ -275,7 +282,7 @@ async function exportBackup_impl(): Promise<string> {
   if (session.role !== "super_admin") throw new Error("Hanya Super Admin yang dapat mengunduh cadangan.");
   const tables = ["company", "brands", "contacts", "products", "accounts", "taxes", "documents", "payments", "transactions", "journals", "journal_lines", "letters", "assets", "ledgers", "ad_slots", "packages", "ad_deals", "settings"];
   const out: Record<string, unknown> = { exported_at: new Date().toISOString(), version: 1 };
-  for (const t of tables) out[t] = all(`SELECT * FROM ${t}`);
+  for (const t of tables) out[t] = await all(`SELECT * FROM ${t}`);
   return JSON.stringify(out, null, 1);
 }
 

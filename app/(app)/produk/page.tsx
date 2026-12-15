@@ -9,7 +9,7 @@ export const metadata = { title: "Produk & Layanan" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const products = listProducts();
+  const products = await listProducts();
   const jasa = products.filter((p) => p.category === "jasa");
   const fisik = products.filter((p) => p.category === "produk");
   const nilaiStok = fisik.reduce((s, p) => s + p.stock * p.cost, 0);

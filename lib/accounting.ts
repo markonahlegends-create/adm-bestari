@@ -25,7 +25,7 @@ export interface JournalDraft {
   lines: { account_code: string; debit?: number; credit?: number; memo?: string }[];
 }
 
-export function postJournal(draft: JournalDraft): number {
+export async function postJournal(draft: JournalDraft): Promise<number> {
   const lines = draft.lines.filter((l) => (Number(l.debit) || 0) !== 0 || (Number(l.credit) || 0) !== 0);
   if (lines.length < 2) throw new Error("Jurnal membutuhkan minimal dua baris berisi nilai.");
   const totalDebit = lines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
@@ -33,8 +33,8 @@ export function postJournal(draft: JournalDraft): number {
   if (Math.abs(totalDebit - totalCredit) > 0.5) {
     throw new Error(`Jurnal tidak seimbang: debit ${totalDebit.toLocaleString("id-ID")} ≠ kredit ${totalCredit.toLocaleString("id-ID")}.`);
   }
-  const no = `JU-${nextNumber("JU", 5)}`;
-  const res = run(
+  const no = `JU-${await nextNumber("JU", 5)}`;
+  const res = await run(
     "INSERT INTO journals (je_no, je_date, memo, ref, source, source_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'posted', ?)",
     no,
     draft.je_date,
@@ -46,7 +46,7 @@ export function postJournal(draft: JournalDraft): number {
   );
   const journalId = res.lastInsertRowid;
   for (const l of lines) {
-    run(
+    await run(
       "INSERT INTO journal_lines (journal_id, account_code, debit, credit, memo) VALUES (?, ?, ?, ?, ?)",
       journalId,
       l.account_code,
@@ -58,16 +58,16 @@ export function postJournal(draft: JournalDraft): number {
   return journalId;
 }
 
-export function deleteJournalsBySource(source: string, sourceId: number) {
-  const rows = all<{ id: number }>("SELECT id FROM journals WHERE source = ? AND source_id = ?", source, sourceId);
+export async function deleteJournalsBySource(source: string, sourceId: number) {
+  const rows = await all<{ id: number }>("SELECT id FROM journals WHERE source = ? AND source_id = ?", source, sourceId);
   for (const r of rows) {
-    run("DELETE FROM journal_lines WHERE journal_id = ?", r.id);
-    run("DELETE FROM journals WHERE id = ?", r.id);
+    await run("DELETE FROM journal_lines WHERE journal_id = ?", r.id);
+    await run("DELETE FROM journals WHERE id = ?", r.id);
   }
 }
 
-export function accountName(code: string): string {
-  return get<{ name: string }>("SELECT name FROM accounts WHERE code = ?", code)?.name ?? code;
+export async function accountName(code: string): Promise<string> {
+  return (await get<{ name: string }>("SELECT name FROM accounts WHERE code = ?", code))?.name ?? code;
 }
 
 export function computeItemTotals(items: InvoiceItem[]) {
@@ -95,7 +95,7 @@ function round(n: number) {
 // ── Jurnal untuk dokumen penjualan ───────────────────────────
 // Invoice terkirim: Dr Piutang / Cr Pendapatan + Cr PPN Keluaran
 // Pembayaran:       Dr Kas/Bank / Cr Piutang
-export function journalForInvoice(doc: {
+export async function journalForInvoice(doc: {
   id: number;
   doc_no: string;
   doc_date: string;
@@ -104,7 +104,7 @@ export function journalForInvoice(doc: {
   items: InvoiceItem[];
   brand?: string;
 }) {
-  deleteJournalsBySource("invoice", doc.id);
+  await deleteJournalsBySource("invoice", doc.id);
   const net = doc.total - doc.tax_total;
   if (net <= 0 && doc.tax_total <= 0) return;
   const lines: JournalDraft["lines"] = [
@@ -123,10 +123,10 @@ export function journalForInvoice(doc: {
     if (val > 0) lines.push({ account_code: acct, credit: round(val), memo: `Pendapatan ${doc.doc_no}` });
   }
   if (doc.tax_total > 0) lines.push({ account_code: VAT_OUT_ACCOUNT, credit: doc.tax_total, memo: "PPN Keluaran" });
-  postJournal({ je_date: doc.doc_date, memo: `Invoice ${doc.doc_no}`, ref: doc.doc_no, source: "invoice", source_id: doc.id, lines });
+  await postJournal({ je_date: doc.doc_date, memo: `Invoice ${doc.doc_no}`, ref: doc.doc_no, source: "invoice", source_id: doc.id, lines });
 }
 
-export function journalForPayment(payment: {
+export async function journalForPayment(payment: {
   id: number;
   document_id: number;
   pay_date: string;
@@ -134,11 +134,11 @@ export function journalForPayment(payment: {
   account_code: string;
   method?: string;
 }) {
-  deleteJournalsBySource("payment", payment.id);
-  const doc = get<{ doc_no: string; kind: string }>("SELECT doc_no, kind FROM documents WHERE id = ?", payment.document_id);
+  await deleteJournalsBySource("payment", payment.id);
+  const doc = await get<{ doc_no: string; kind: string }>("SELECT doc_no, kind FROM documents WHERE id = ?", payment.document_id);
   if (!doc) return;
   if (doc.kind === "bill" || doc.kind === "po") {
-    postJournal({
+    await postJournal({
       je_date: payment.pay_date,
       memo: `Pelunasan utang ${doc.doc_no}`,
       ref: doc.doc_no,
@@ -150,7 +150,7 @@ export function journalForPayment(payment: {
       ],
     });
   } else {
-    postJournal({
+    await postJournal({
       je_date: payment.pay_date,
       memo: `Penerimaan pembayaran ${doc.doc_no}`,
       ref: doc.doc_no,
@@ -165,7 +165,7 @@ export function journalForPayment(payment: {
 }
 
 // ── Jurnal transaksi kas (pendapatan lain / beban) ───────────
-export function journalForTransaction(t: {
+export async function journalForTransaction(t: {
   id: number;
   kind: "income" | "expense";
   trx_no: string;
@@ -175,9 +175,9 @@ export function journalForTransaction(t: {
   amount: number;
   description?: string;
 }) {
-  deleteJournalsBySource("transaction", t.id);
+  await deleteJournalsBySource("transaction", t.id);
   if (t.kind === "expense") {
-    postJournal({
+    await postJournal({
       je_date: t.trx_date,
       memo: t.description || `Beban ${t.category}`,
       ref: t.trx_no,
@@ -189,7 +189,7 @@ export function journalForTransaction(t: {
       ],
     });
   } else {
-    postJournal({
+    await postJournal({
       je_date: t.trx_date,
       memo: t.description || `Pendapatan ${t.category}`,
       ref: t.trx_no,
@@ -204,7 +204,7 @@ export function journalForTransaction(t: {
 }
 
 // ── Jurnal pembelian (bill) ──────────────────────────────────
-export function journalForBill(doc: {
+export async function journalForBill(doc: {
   id: number;
   doc_no: string;
   doc_date: string;
@@ -212,7 +212,7 @@ export function journalForBill(doc: {
   tax_total: number;
   items: InvoiceItem[];
 }) {
-  deleteJournalsBySource("bill", doc.id);
+  await deleteJournalsBySource("bill", doc.id);
   const lines: JournalDraft["lines"] = [];
   const byAccount = new Map<string, number>();
   for (const it of doc.items) {
@@ -227,13 +227,13 @@ export function journalForBill(doc: {
   }
   if (doc.tax_total > 0) lines.push({ account_code: VAT_IN_ACCOUNT, debit: doc.tax_total, memo: "PPN Masukan" });
   lines.push({ account_code: AP_ACCOUNT, credit: doc.total, memo: `Utang ${doc.doc_no}` });
-  postJournal({ je_date: doc.doc_date, memo: `Faktur Pembelian ${doc.doc_no}`, ref: doc.doc_no, source: "bill", source_id: doc.id, lines });
+  await postJournal({ je_date: doc.doc_date, memo: `Faktur Pembelian ${doc.doc_no}`, ref: doc.doc_no, source: "bill", source_id: doc.id, lines });
 }
 
 // ── Jurnal aset tetap (perolehan & penyusutan) ──────────────
-export function journalForAssetPurchase(asset: { id: number; name: string; purchase_date: string; cost: number; account_code: string }) {
-  deleteJournalsBySource("asset", asset.id);
-  postJournal({
+export async function journalForAssetPurchase(asset: { id: number; name: string; purchase_date: string; cost: number; account_code: string }) {
+  await deleteJournalsBySource("asset", asset.id);
+  await postJournal({
     je_date: asset.purchase_date,
     memo: `Perolehan aset ${asset.name}`,
     source: "asset",
@@ -246,8 +246,8 @@ export function journalForAssetPurchase(asset: { id: number; name: string; purch
 }
 
 // ── Saldo akun & laporan ─────────────────────────────────────
-export function accountBalances(asOf: string): Map<string, number> {
-  const rows = all<{ account_code: string; debit: number; credit: number }>(
+export async function accountBalances(asOf: string): Promise<Map<string, number>> {
+  const rows = await all<{ account_code: string; debit: number; credit: number }>(
     `SELECT jl.account_code, SUM(jl.debit) AS debit, SUM(jl.credit) AS credit
        FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id
       WHERE j.status = 'posted' AND j.je_date <= ?
@@ -255,7 +255,7 @@ export function accountBalances(asOf: string): Map<string, number> {
     asOf
   );
   const map = new Map<string, number>();
-  const accounts = all<{ code: string; normal: string; opening_balance: number }>("SELECT code, normal, opening_balance FROM accounts");
+  const accounts = await all<{ code: string; normal: string; opening_balance: number }>("SELECT code, normal, opening_balance FROM accounts");
   for (const a of accounts) {
     const opening = a.normal === "debit" ? Number(a.opening_balance) : -Number(a.opening_balance);
     map.set(a.code, opening);
@@ -271,8 +271,8 @@ export function signedBalance(code: string, normal: "debit" | "kredit", balances
   return normal === "debit" ? v : -v;
 }
 
-export function activityInRange(from: string, to: string): Map<string, { debit: number; credit: number }> {
-  const rows = all<{ account_code: string; debit: number; credit: number }>(
+export async function activityInRange(from: string, to: string): Promise<Map<string, { debit: number; credit: number }>> {
+  const rows = await all<{ account_code: string; debit: number; credit: number }>(
     `SELECT jl.account_code, SUM(jl.debit) AS debit, SUM(jl.credit) AS credit
        FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id
       WHERE j.status = 'posted' AND j.je_date >= ? AND j.je_date <= ?
@@ -294,9 +294,9 @@ export interface TrialBalanceRow {
   credit: number;
 }
 
-export function trialBalance(asOf: string): { rows: TrialBalanceRow[]; totalDebit: number; totalCredit: number } {
-  const balances = accountBalances(asOf);
-  const accounts = all<{ code: string; name: string; type: string; normal: string }>(
+export async function trialBalance(asOf: string): Promise<{ rows: TrialBalanceRow[]; totalDebit: number; totalCredit: number }> {
+  const balances = await accountBalances(asOf);
+  const accounts = await all<{ code: string; name: string; type: string; normal: string }>(
     "SELECT code, name, type, normal FROM accounts WHERE active = 1 ORDER BY code"
   );
   const rows: TrialBalanceRow[] = accounts.map((a) => {
@@ -323,9 +323,9 @@ export interface ProfitLossSection {
   prev?: number;
 }
 
-export function profitLoss(from: string, to: string) {
-  const act = activityInRange(from, to);
-  const accounts = all<{ code: string; name: string; type: string; group_name: string; normal: string }>(
+export async function profitLoss(from: string, to: string) {
+  const act = await activityInRange(from, to);
+  const accounts = await all<{ code: string; name: string; type: string; group_name: string; normal: string }>(
     "SELECT code, name, type, group_name, normal FROM accounts WHERE active = 1 AND type IN ('pendapatan','beban') ORDER BY code"
   );
   const revenue: ProfitLossSection[] = [];
@@ -356,9 +356,9 @@ export interface BalanceSheetSection {
   amount: number;
 }
 
-export function balanceSheet(asOf: string, from?: string) {
-  const balances = accountBalances(asOf);
-  const accounts = all<{ code: string; name: string; type: string; group_name: string; normal: string }>(
+export async function balanceSheet(asOf: string, from?: string) {
+  const balances = await accountBalances(asOf);
+  const accounts = await all<{ code: string; name: string; type: string; group_name: string; normal: string }>(
     "SELECT code, name, type, group_name, normal FROM accounts WHERE active = 1 ORDER BY code"
   );
   const assets: BalanceSheetSection[] = [];
@@ -380,15 +380,15 @@ export function balanceSheet(asOf: string, from?: string) {
   const totalLiabilities = round(liabilities.reduce((s, r) => s + r.amount, 0));
   const totalEquityBase = round(equity.reduce((s, r) => s + r.amount, 0));
   // Laba tahun-tahun sebelumnya (bila rentang data melewati tahun buku)
-  const firstJournal = get<{ d: string }>("SELECT MIN(je_date) AS d FROM journals WHERE status = 'posted'");
+  const firstJournal = await get<{ d: string }>("SELECT MIN(je_date) AS d FROM journals WHERE status = 'posted'");
   let priorProfit = 0;
   if (firstJournal?.d && firstJournal.d < yearStart) {
     const prevTo = new Date(`${yearStart}T00:00:00Z`);
     prevTo.setUTCDate(prevTo.getUTCDate() - 1);
-    priorProfit = round(profitLoss(firstJournal.d, prevTo.toISOString().slice(0, 10)).netProfit);
+    priorProfit = round((await profitLoss(firstJournal.d, prevTo.toISOString().slice(0, 10))).netProfit);
   }
   const periodFrom = from || yearStart;
-  const currentProfit = round(profitLoss(periodFrom, asOf).netProfit);
+  const currentProfit = round((await profitLoss(periodFrom, asOf)).netProfit);
   const totalEquity = round(totalEquityBase + priorProfit + currentProfit);
   return {
     assets,
@@ -409,10 +409,10 @@ export interface CashFlowRow {
   amount: number;
 }
 
-export function cashBalanceAsOf(date: string): number {
-  const op = all<{ opening_balance: number }>("SELECT opening_balance FROM accounts WHERE is_cash = 1");
+export async function cashBalanceAsOf(date: string): Promise<number> {
+  const op = await all<{ opening_balance: number }>("SELECT opening_balance FROM accounts WHERE is_cash = 1");
   let bal = op.reduce((s, a) => s + Number(a.opening_balance), 0);
-  const row = get<{ total: number }>(
+  const row = await get<{ total: number }>(
     `SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS total
        FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id
       WHERE jl.account_code IN (${CASH_ACCOUNTS.map(() => "?").join(",")}) AND j.je_date <= ? AND j.status = 'posted'`,
@@ -422,9 +422,9 @@ export function cashBalanceAsOf(date: string): number {
   return bal + Number(row?.total ?? 0);
 }
 
-export function cashFlow(from: string, to: string) {
+export async function cashFlow(from: string, to: string) {
   // Metode langsung: mutasi akun kas/bank dalam rentang, dikelompokkan menurut akun lawan
-  const rows = all<{ je_date: string; debit: number; credit: number; journal_id: number }>(
+  const rows = await all<{ je_date: string; debit: number; credit: number; journal_id: number }>(
     `SELECT j.je_date, jl.debit, jl.credit, jl.journal_id
        FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id
       WHERE j.status = 'posted' AND j.je_date >= ? AND j.je_date <= ? AND jl.account_code IN (${CASH_ACCOUNTS.map(() => "?").join(",")})
@@ -439,7 +439,7 @@ export function cashFlow(from: string, to: string) {
   for (const r of rows) {
     const net = Number(r.debit) - Number(r.credit);
     if (Math.abs(net) < 0.01) continue;
-    const lines = all<{ account_code: string; debit: number; credit: number }>(
+    const lines = await all<{ account_code: string; debit: number; credit: number }>(
       "SELECT account_code, debit, credit FROM journal_lines WHERE journal_id = ? AND account_code NOT IN (" +
         CASH_ACCOUNTS.map(() => "?").join(",") +
         ")",
@@ -447,7 +447,7 @@ export function cashFlow(from: string, to: string) {
       ...CASH_ACCOUNTS
     );
     const counter = lines[0]?.account_code ?? "41900";
-    const acct = get<{ type: string; name: string }>("SELECT type, name FROM accounts WHERE code = ?", counter);
+    const acct = await get<{ type: string; name: string }>("SELECT type, name FROM accounts WHERE code = ?", counter);
     let label = acct?.name ?? "Kas";
     let bucket = operating;
     if (acct?.type === "aset" && !counter.startsWith("11")) bucket = investing;
@@ -460,8 +460,8 @@ export function cashFlow(from: string, to: string) {
   }
   const prevDay = new Date(`${from}T00:00:00Z`);
   prevDay.setUTCDate(prevDay.getUTCDate() - 1);
-  const opening = cashBalanceAsOf(prevDay.toISOString().slice(0, 10));
-  const closing = cashBalanceAsOf(to);
+  const opening = await cashBalanceAsOf(prevDay.toISOString().slice(0, 10));
+  const closing = await cashBalanceAsOf(to);
   const toRows = (m: Map<string, number>): CashFlowRow[] =>
     [...m.entries()].map(([label, amount]) => ({ label, amount: round(amount) })).filter((r) => Math.abs(r.amount) > 0.01);
   const op = toRows(operating);
@@ -479,40 +479,39 @@ export function cashFlow(from: string, to: string) {
   };
 }
 
-export function cashBalanceBefore(date: string): number {
+export async function cashBalanceBefore(date: string): Promise<number> {
   const prevDay = new Date(`${date}T00:00:00Z`);
   prevDay.setUTCDate(prevDay.getUTCDate() - 1);
-  return cashBalanceAsOf(prevDay.toISOString().slice(0, 10));
+  return await cashBalanceAsOf(prevDay.toISOString().slice(0, 10));
 }
 
-export function cashBalance(asOf: string): number {
-  return cashBalanceAsOf(asOf);
+export async function cashBalance(asOf: string): Promise<number> {
+  return await cashBalanceAsOf(asOf);
 }
 
-export function cashAccountsBalances(asOf: string) {
-  const balances = accountBalances(asOf);
-  return all<{ code: string; name: string; normal: string; opening_balance: number }>(
+export async function cashAccountsBalances(asOf: string) {
+  const balances = await accountBalances(asOf);
+  const rows = await all<{ code: string; name: string; normal: string; opening_balance: number }>(
     "SELECT code, name, normal, opening_balance FROM accounts WHERE is_cash = 1 ORDER BY code"
-  ).map((a) => ({
+  );
+  return rows.map((a) => ({
     code: a.code,
     name: a.name,
     balance: round(a.normal === "debit" ? balances.get(a.code) ?? 0 : -(balances.get(a.code) ?? 0)),
   }));
 }
 
-export function ledgerForAccount(code: string, from: string, to: string) {
-  const opening = (() => {
-    const acct = get<{ normal: string; opening_balance: number }>("SELECT normal, opening_balance FROM accounts WHERE code = ?", code);
-    const base = acct ? (acct.normal === "debit" ? Number(acct.opening_balance) : -Number(acct.opening_balance)) : 0;
-    const row = get<{ total: number }>(
-      `SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS total FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id
-        WHERE jl.account_code = ? AND j.je_date < ? AND j.status = 'posted'`,
-      code,
-      from
-    );
-    return base + Number(row?.total ?? 0);
-  })();
-  const rows = all<{ je_date: string; je_no: string; memo: string; ref: string; debit: number; credit: number }>(
+export async function ledgerForAccount(code: string, from: string, to: string) {
+  const acct = await get<{ normal: string; opening_balance: number }>("SELECT normal, opening_balance FROM accounts WHERE code = ?", code);
+  const base = acct ? (acct.normal === "debit" ? Number(acct.opening_balance) : -Number(acct.opening_balance)) : 0;
+  const priorRow = await get<{ total: number }>(
+    `SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS total FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id
+      WHERE jl.account_code = ? AND j.je_date < ? AND j.status = 'posted'`,
+    code,
+    from
+  );
+  const opening = base + Number(priorRow?.total ?? 0);
+  const rows = await all<{ je_date: string; je_no: string; memo: string; ref: string; debit: number; credit: number }>(
     `SELECT j.je_date, j.je_no, j.memo, j.ref, jl.debit, jl.credit
        FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id
       WHERE jl.account_code = ? AND j.je_date >= ? AND j.je_date <= ? AND j.status = 'posted'
@@ -530,50 +529,50 @@ export function ledgerForAccount(code: string, from: string, to: string) {
 }
 
 // ── Utang / Piutang ──────────────────────────────────────────
-export function invoiceOutstanding(docId: number): number {
-  const doc = get<{ total: number; paid: number }>("SELECT total, paid FROM documents WHERE id = ?", docId);
+export async function invoiceOutstanding(docId: number): Promise<number> {
+  const doc = await get<{ total: number; paid: number }>("SELECT total, paid FROM documents WHERE id = ?", docId);
   if (!doc) return 0;
   return round(Number(doc.total) - Number(doc.paid));
 }
 
-export function refreshDocPaid(docId: number) {
-  const row = get<{ total: number }>("SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE document_id = ?", docId);
-  const doc = get<{ total: number; due_date: string; status: string }>("SELECT total, due_date, status FROM documents WHERE id = ?", docId);
+export async function refreshDocPaid(docId: number) {
+  const row = await get<{ total: number }>("SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE document_id = ?", docId);
+  const doc = await get<{ total: number; due_date: string; status: string }>("SELECT total, due_date, status FROM documents WHERE id = ?", docId);
   if (!doc) return;
   const paid = round(Number(row?.total ?? 0));
   let status = doc.status;
-  if (["invoice", "bill", "quote"].includes(get<{ kind: string }>("SELECT kind FROM documents WHERE id = ?", docId)?.kind ?? "")) {
+  if (["invoice", "bill", "quote"].includes((await get<{ kind: string }>("SELECT kind FROM documents WHERE id = ?", docId))?.kind ?? "")) {
     if (paid <= 0) status = doc.status === "sebagian" || doc.status === "lunas" ? "terkirim" : doc.status;
     else if (paid + 0.5 < Number(doc.total)) status = "sebagian";
     else status = "lunas";
   }
-  run("UPDATE documents SET paid = ?, status = ? WHERE id = ?", paid, status, docId);
+  await run("UPDATE documents SET paid = ?, status = ? WHERE id = ?", paid, status, docId);
 }
 
-export function markOverdueInvoices() {
+export async function markOverdueInvoices() {
   const today = new Date().toISOString().slice(0, 10);
-  run(
+  await run(
     `UPDATE documents SET status = 'jatuh_tempo' WHERE kind = 'invoice' AND status IN ('terkirim','sebagian') AND due_date <> '' AND due_date < ? AND paid + 0.5 < total`,
     today
   );
 }
 
-export function receivableSummary() {
-  return all<{ id: number; doc_no: string; doc_date: string; due_date: string; brand: string; contact_name: string; total: number; paid: number; outstanding: number; status: string; overdue_days: number }>(
+export async function receivableSummary() {
+  return await all<{ id: number; doc_no: string; doc_date: string; due_date: string; brand: string; contact_name: string; total: number; paid: number; outstanding: number; status: string; overdue_days: number }>(
     `SELECT d.id, d.doc_no, d.doc_date, d.due_date, d.brand, COALESCE(c.name, 'Umum') AS contact_name,
             d.total, d.paid, (d.total - d.paid) AS outstanding, d.status,
-            CASE WHEN d.due_date <> '' THEN CAST(julianday('now') - julianday(d.due_date) AS INTEGER) ELSE 0 END AS overdue_days
+            CASE WHEN d.due_date <> '' THEN (CURRENT_DATE - d.due_date::date) ELSE 0 END AS overdue_days
        FROM documents d LEFT JOIN contacts c ON c.id = d.contact_id
       WHERE d.kind = 'invoice' AND d.status IN ('terkirim','sebagian','jatuh_tempo') AND d.total - d.paid > 0.5
       ORDER BY d.due_date ASC, d.doc_date ASC`
   );
 }
 
-export function payableSummary() {
-  return all<{ id: number; doc_no: string; doc_date: string; due_date: string; brand: string; contact_name: string; total: number; paid: number; outstanding: number; status: string; overdue_days: number }>(
+export async function payableSummary() {
+  return await all<{ id: number; doc_no: string; doc_date: string; due_date: string; brand: string; contact_name: string; total: number; paid: number; outstanding: number; status: string; overdue_days: number }>(
     `SELECT d.id, d.doc_no, d.doc_date, d.due_date, d.brand, COALESCE(c.name, 'Umum') AS contact_name,
             d.total, d.paid, (d.total - d.paid) AS outstanding, d.status,
-            CASE WHEN d.due_date <> '' THEN CAST(julianday('now') - julianday(d.due_date) AS INTEGER) ELSE 0 END AS overdue_days
+            CASE WHEN d.due_date <> '' THEN (CURRENT_DATE - d.due_date::date) ELSE 0 END AS overdue_days
        FROM documents d LEFT JOIN contacts c ON c.id = d.contact_id
       WHERE d.kind = 'bill' AND d.status IN ('terkirim','sebagian','jatuh_tempo') AND d.total - d.paid > 0.5
       ORDER BY d.due_date ASC, d.doc_date ASC`
@@ -581,9 +580,9 @@ export function payableSummary() {
 }
 
 // ── Persediaan ───────────────────────────────────────────────
-export function applyStockMove(productId: number | null | undefined, qtyDelta: number) {
+export async function applyStockMove(productId: number | null | undefined, qtyDelta: number) {
   if (!productId) return;
-  run("UPDATE products SET stock = stock + ? WHERE id = ?", qtyDelta, productId);
+  await run("UPDATE products SET stock = stock + ? WHERE id = ?", qtyDelta, productId);
 }
 
 // ── Aset Tetap: penyusutan garis lurus per bulan ─────────────
@@ -598,8 +597,8 @@ export function assetBookValue(asset: { purchase_date: string; cost: number; sal
   return round(Math.max(Number(asset.salvage), Number(asset.cost) - dep));
 }
 
-export function depreciateAsset(assetId: number, monthsForward = 1) {
-  const asset = get<{ id: number; name: string; purchase_date: string; cost: number; salvage: number; life_months: number; dep_months: number }>(
+export async function depreciateAsset(assetId: number, monthsForward = 1) {
+  const asset = await get<{ id: number; name: string; purchase_date: string; cost: number; salvage: number; life_months: number; dep_months: number }>(
     "SELECT * FROM assets WHERE id = ?",
     assetId
   );
@@ -612,7 +611,7 @@ export function depreciateAsset(assetId: number, monthsForward = 1) {
     const d = new Date(`${asset.purchase_date}T00:00:00Z`);
     d.setUTCMonth(d.getUTCMonth() + asset.dep_months + 1);
     const jeDate = d.toISOString().slice(0, 10);
-    postJournal({
+    await postJournal({
       je_date: jeDate,
       memo: `Penyusutan ${asset.name}`,
       source: "depreciation",
@@ -623,6 +622,6 @@ export function depreciateAsset(assetId: number, monthsForward = 1) {
       ],
     });
   }
-  run("UPDATE assets SET dep_months = dep_months + ? WHERE id = ?", steps, assetId);
+  await run("UPDATE assets SET dep_months = dep_months + ? WHERE id = ?", steps, assetId);
   return perMonth * steps;
 }

@@ -20,7 +20,7 @@ export interface DocListConfig {
 
 export async function DocListPage({ cfg, searchParams }: { cfg: DocListConfig; searchParams: Promise<{ q?: string; brand?: string; status?: string }> }) {
   const sp = await searchParams;
-  const docs = listDocuments(cfg.kind, { search: sp.q, brand: sp.brand, status: sp.status });
+  const docs = await listDocuments(cfg.kind, { search: sp.q, brand: sp.brand, status: sp.status });
   return (
     <>
       <PageTop title={cfg.title} subtitle={cfg.desc} />

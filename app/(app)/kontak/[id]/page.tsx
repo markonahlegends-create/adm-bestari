@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const contact = get<Contact>("SELECT * FROM contacts WHERE id = ?", Number(id));
+  const contact = await get<Contact>("SELECT * FROM contacts WHERE id = ?", Number(id));
   if (!contact) notFound();
   return (
     <>

@@ -24,13 +24,13 @@ export default async function Page() {
   const today = new Date().toISOString().slice(0, 10);
   const ym = currentMonth();
   const { from, to } = monthPeriod(ym);
-  const pl = profitLoss(from, to);
-  const ytd = profitLoss(`${ym.slice(0, 4)}-01-01`, today);
-  const bs = balanceSheet(today);
-  const cf = cashFlow(from, to);
-  const ar = receivableSummary();
-  const ap = payableSummary();
-  const tb = trialBalance(today);
+  const pl = await profitLoss(from, to);
+  const ytd = await profitLoss(`${ym.slice(0, 4)}-01-01`, today);
+  const bs = await balanceSheet(today);
+  const cf = await cashFlow(from, to);
+  const ar = await receivableSummary();
+  const ap = await payableSummary();
+  const tb = await trialBalance(today);
   const totalAr = ar.reduce((s, r) => s + r.outstanding, 0);
   const totalAp = ap.reduce((s, r) => s + r.outstanding, 0);
 

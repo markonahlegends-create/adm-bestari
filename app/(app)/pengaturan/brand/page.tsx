@@ -10,8 +10,8 @@ export const metadata = { title: "Profil Brand & Kop" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const brands = getBrands();
-  const company = getCompany();
+  const brands = await getBrands();
+  const company = await getCompany();
   const session = await getSession();
   const isSuper = session?.role === "super_admin";
 

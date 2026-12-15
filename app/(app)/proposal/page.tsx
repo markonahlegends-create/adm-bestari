@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string; brand?: string; status?: string }> }) {
   const sp = await searchParams;
-  const docs = listDocuments("quote", { search: sp.q, brand: sp.brand, status: sp.status });
+  const docs = await listDocuments("quote", { search: sp.q, brand: sp.brand, status: sp.status });
   const totalValue = docs.reduce((s, d) => s + d.total, 0);
   const approved = docs.filter((d) => d.status === "disetujui");
   const sent = docs.filter((d) => d.status === "terkirim");

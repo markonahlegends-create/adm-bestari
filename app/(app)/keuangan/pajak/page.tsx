@@ -14,32 +14,32 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
   const ym = sp.ym || new Date().toISOString().slice(0, 7);
   const { from, to } = monthPeriod(ym);
 
-  const taxes = all<{ id: number; name: string; rate: number; type: string }>("SELECT * FROM taxes WHERE active = 1 ORDER BY id");
-  const outVat = get<{ s: number }>(
+  const taxes = await all<{ id: number; name: string; rate: number; type: string }>("SELECT * FROM taxes WHERE active = 1 ORDER BY id");
+  const outVat = (await get<{ s: number }>(
     `SELECT COALESCE(SUM(jl.credit) - COALESCE(SUM(jl.debit), 0), 0) AS s FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id
       WHERE jl.account_code = '21200' AND j.je_date >= ? AND j.je_date <= ?`, from, to
-  )?.s ?? 0;
-  const inVat = get<{ s: number }>(
+  ))?.s ?? 0;
+  const inVat = await get<{ s: number }>(
     `SELECT COALESCE(SUM(jl.debit) - COALESCE(SUM(jl.credit), 0), 0) AS s FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id
       WHERE jl.account_code = '21200' AND j.je_date >= ? AND j.je_date <= ?`, from, to
   );
   void inVat;
-  const vatIn = get<{ s: number }>(
+  const vatIn = (await get<{ s: number }>(
     `SELECT COALESCE(SUM(jl.debit) - COALESCE(SUM(jl.credit), 0), 0) AS s FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id
       WHERE jl.account_code = '21210' AND j.je_date >= ? AND j.je_date <= ?`, from, to
-  )?.s ?? 0;
-  const pph23 = get<{ s: number }>(
+  ))?.s ?? 0;
+  const pph23 = (await get<{ s: number }>(
     `SELECT COALESCE(SUM(jl.credit) - COALESCE(SUM(jl.debit), 0), 0) AS s FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id
       WHERE jl.account_code = '21300' AND j.je_date >= ? AND j.je_date <= ?`, from, to
-  )?.s ?? 0;
+  ))?.s ?? 0;
 
-  const invoices = all<{ id: number; doc_no: string; doc_date: string; brand: string; contact_name: string; subtotal: number; tax_total: number; total: number; status: string }>(
+  const invoices = await all<{ id: number; doc_no: string; doc_date: string; brand: string; contact_name: string; subtotal: number; tax_total: number; total: number; status: string }>(
     `SELECT d.id, d.doc_no, d.doc_date, d.brand, COALESCE(c.name,'Umum') AS contact_name, d.subtotal, d.tax_total, d.total, d.status
        FROM documents d LEFT JOIN contacts c ON c.id = d.contact_id
       WHERE d.kind = 'invoice' AND d.doc_date >= ? AND d.doc_date <= ? AND d.status <> 'draft' AND d.status <> 'batal' AND d.tax_total > 0
       ORDER BY d.doc_date`, from, to
   );
-  const bills = all<{ id: number; doc_no: string; doc_date: string; contact_name: string; subtotal: number; tax_total: number; total: number }>(
+  const bills = await all<{ id: number; doc_no: string; doc_date: string; contact_name: string; subtotal: number; tax_total: number; total: number }>(
     `SELECT d.id, d.doc_no, d.doc_date, COALESCE(c.name,'Umum') AS contact_name, d.subtotal, d.tax_total, d.total
        FROM documents d LEFT JOIN contacts c ON c.id = d.contact_id
       WHERE d.kind = 'bill' AND d.doc_date >= ? AND d.doc_date <= ? AND d.status <> 'draft' AND d.status <> 'batal' AND d.tax_total > 0

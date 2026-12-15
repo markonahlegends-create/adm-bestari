@@ -21,11 +21,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   const params: unknown[] = [from, to];
   if (sp.source && sp.source !== "all") { where.push("j.source = ?"); params.push(sp.source); }
 
-  const journals = all<{ id: number; je_no: string; je_date: string; memo: string; ref: string; source: string; status: string }>(
+  const journals = await all<{ id: number; je_no: string; je_date: string; memo: string; ref: string; source: string; status: string }>(
     `SELECT j.id, j.je_no, j.je_date, j.memo, j.ref, j.source, j.status FROM journals j WHERE ${where.join(" AND ")} ORDER BY j.je_date DESC, j.id DESC LIMIT 400`,
     ...params
   );
-  const lines = all<{ id: number; journal_id: number; account_code: string; debit: number; credit: number; memo: string; account_name: string }>(
+  const lines = await all<{ id: number; journal_id: number; account_code: string; debit: number; credit: number; memo: string; account_name: string }>(
     `SELECT jl.id, jl.journal_id, jl.account_code, jl.debit, jl.credit, jl.memo, COALESCE(a.name, jl.account_code) AS account_name
        FROM journal_lines jl JOIN journals j ON j.id = jl.journal_id LEFT JOIN accounts a ON a.code = jl.account_code
       WHERE ${where.join(" AND ")} ORDER BY jl.id`,
@@ -37,8 +37,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   const totalDebit = lines.reduce((s, l) => s + Number(l.debit), 0);
   const totalCredit = lines.reduce((s, l) => s + Number(l.credit), 0);
   const manual = journals.filter((j) => j.source === "manual").length;
-  const accounts = listAccounts();
-  const sources = all<{ source: string; c: number }>("SELECT source, COUNT(*) AS c FROM journals GROUP BY source ORDER BY c DESC");
+  const accounts = await listAccounts();
+  const sources = await all<{ source: string; c: number }>("SELECT source, COUNT(*) AS c FROM journals GROUP BY source ORDER BY c DESC");
 
   return (
     <>

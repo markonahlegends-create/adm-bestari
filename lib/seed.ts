@@ -21,17 +21,18 @@ function iso(d: Date) {
   return d.toISOString().slice(0, 10);
 }
 
-export function runSeed() {
+export async function runSeed(): Promise<void> {
   const now = new Date();
   const today = iso(now);
 
-  tx(() => {
+  await tx(async () => {
     // ── Perusahaan
-    run(
-      `INSERT OR IGNORE INTO company (id, name, legal_name, npwp, address, city, province, postal_code, phone, email, website, founded,
+    await run(
+      `INSERT INTO company (id, name, legal_name, npwp, address, city, province, postal_code, phone, email, website, founded,
         director_name, director_title, bank_name, bank_account, bank_holder, npwp_address, default_tax_rate,
         invoice_prefix, receipt_prefix, letter_prefix, quote_prefix, delivery_prefix, notes, updated_at)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO NOTHING`,
       "Bestari Media Group",
       "Bestari Media Group — Penerbitan Digital & Kreasi",
       "",
@@ -61,18 +62,18 @@ export function runSeed() {
 
     // ── User super admin
     const adminPass = process.env.ADMIN_PASSWORD || "admin123";
-    run(
-      `INSERT OR IGNORE INTO users (username, password_hash, name, email, role, active, created_at)
-       VALUES (?, ?, ?, ?, 'super_admin', 1, ?)`,
+    await run(
+      `INSERT INTO users (username, password_hash, name, email, role, active, created_at)
+       VALUES (?, ?, ?, ?, 'super_admin', 1, ?) ON CONFLICT (username) DO NOTHING`,
       "admin",
       hashPassword(adminPass),
       "Super Admin",
       "admin@bestarimedia.id",
       now.toISOString()
     );
-    run(
-      `INSERT OR IGNORE INTO users (username, password_hash, name, email, role, active, created_at)
-       VALUES (?, ?, ?, ?, 'admin', 1, ?)`,
+    await run(
+      `INSERT INTO users (username, password_hash, name, email, role, active, created_at)
+       VALUES (?, ?, ?, ?, 'admin', 1, ?) ON CONFLICT (username) DO NOTHING`,
       "keuangan",
       hashPassword("keuangan123"),
       "Admin Keuangan",
@@ -83,14 +84,14 @@ export function runSeed() {
     // ── Brand
     for (const key of BRAND_KEYS) {
       const b = DEFAULT_BRANDS[key];
-      run("INSERT OR REPLACE INTO brands (key, data) VALUES (?, ?)", key, JSON.stringify(b));
+      await run("INSERT INTO brands (key, data) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET data = excluded.data", key, JSON.stringify(b));
     }
 
     // ── COA
     for (const a of COA_SEED) {
-      run(
-        `INSERT OR IGNORE INTO accounts (code, name, type, normal, group_name, is_cash, opening_balance, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+      await run(
+        `INSERT INTO accounts (code, name, type, normal, group_name, is_cash, opening_balance, active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT (code) DO NOTHING`,
         a.code,
         a.name,
         a.type,
@@ -108,7 +109,7 @@ export function runSeed() {
       { name: "PPh 23 (2%)", rate: 2, type: "pph" },
       { name: "Tanpa Pajak", rate: 0, type: "none" },
     ];
-    for (const t of taxes) run("INSERT INTO taxes (name, rate, type) VALUES (?, ?, ?)", t.name, t.rate, t.type);
+    for (const t of taxes) await run("INSERT INTO taxes (name, rate, type) VALUES (?, ?, ?)", t.name, t.rate, t.type);
 
     // ── Kontak
     const contacts = [
@@ -122,12 +123,12 @@ export function runSeed() {
       { code: "VEN-002", name: "PT Server Nusantara", type: "vendor", company: "PT Server Nusantara", email: "billing@servernusantara.id", phone: "+62 814-4444-5555", addr: "Jakarta", city: "Jakarta" },
     ];
     for (const c of contacts) {
-      run(
+      await run(
         "INSERT INTO contacts (code, name, type, company_name, email, phone, address, city, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?)",
         c.code, c.name, c.type, c.company, c.email, c.phone, c.addr, c.city, now.toISOString()
       );
     }
-    const contactId = (name: string) => get<{ id: number }>("SELECT id FROM contacts WHERE name = ?", name)?.id ?? null;
+    const contactId = async (name: string) => (await get<{ id: number }>("SELECT id FROM contacts WHERE name = ?", name))?.id ?? null;
 
     // ── Produk / Jasa
     const products = [
@@ -145,20 +146,20 @@ export function runSeed() {
       { sku: "KRT-BK-01", name: "Kartu Ucapan Ilustrasi Anak (paket 5)", cat: "produk", unit: "paket", price: 40_000, cost: 18_000, stock: 80 },
     ];
     for (const p of products) {
-      run(
+      await run(
         "INSERT INTO products (sku, name, category, unit, price, cost, stock, min_stock, taxable, description, active) VALUES (?, ?, ?, ?, ?, ?, ?, 5, 1, '', 1)",
         p.sku, p.name, p.cat, p.unit, p.price, p.cost, p.stock
       );
     }
-    const productId = (sku: string) => get<{ id: number }>("SELECT id FROM products WHERE sku = ?", sku)?.id ?? null;
+    const productId = async (sku: string) => (await get<{ id: number }>("SELECT id FROM products WHERE sku = ?", sku))?.id ?? null;
 
     // ── Media / Ledger
-    run(
+    await run(
       "INSERT INTO ledgers (brand, name, publisher, frequency, circulation, readers, audience_note, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)",
       "bestari-kids", "Bestari Kids", "Redaksi Bestari Kids", "Harian (daring)", 5000, 12000,
       "Majalah digital seni, sastra, dan budaya anak; 10 rubrik; pembaca utama siswa, guru, dan orang tua di Banten dan Jabodetabek.", now.toISOString()
     );
-    run(
+    await run(
       "INSERT INTO ledgers (brand, name, publisher, frequency, circulation, readers, audience_note, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)",
       "swara-bestari", "Swara Bestari", "Redaksi Swara Bestari", "Harian (daring)", 3000, 8500,
       "Majalah digital seni, kebudayaan, dan pemikiran; 6 rubrik; pembaca dewasa, pegiat budaya, akademisi, dan komunitas di Banten.", now.toISOString()
@@ -186,12 +187,13 @@ export function runSeed() {
       ["swara-bestari", "compact", "Compact Card · grid kanal", "Grid kanal", "320 × 220", 320, 220, 300_000, "Kartu dalam grid kanal, menyatu dengan tata letak editorial."],
       ["swara-bestari", "newsletter", "Newsletter · Surat Swara (email)", "Newsletter", "600 × 200", 600, 200, 850_000, "Slot di surat kabar email Surat Swara."],
     ];
-    slots.forEach((s, i) => {
-      run(
+    for (let i = 0; i < slots.length; i++) {
+      const sl = slots[i];
+      await run(
         "INSERT INTO ad_slots (brand, code, name, placement, size, width, height, rate, unit, active, sort, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '/ bulan', 1, ?, ?)",
-        s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], i + 1, s[8]
+        sl[0], sl[1], sl[2], sl[3], sl[4], sl[5], sl[6], sl[7], i + 1, sl[8]
       );
-    });
+    }
 
     // ── Paket kemitraan
     const packages: { brand: string; name: string; tier: string; price: number; period: string; desc: string; items: string[]; featured: number; sort: number }[] = [
@@ -227,38 +229,38 @@ export function runSeed() {
       },
     ];
     for (const p of packages) {
-      run(
+      await run(
         "INSERT INTO packages (brand, name, tier, price, period, description, items, featured, active, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
         p.brand, p.name, p.tier, p.price, p.period, p.desc, JSON.stringify(p.items), p.featured, p.sort
       );
     }
     // ── Paket momen / musiman (termasuk PAKET IKLAN 3 IN 1)
     for (const m of MOMENT_PACKAGES) {
-      run(
+      await run(
         "INSERT INTO packages (brand, name, tier, price, period, description, items, featured, active, sort, moment_detail) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)",
         m.brand, m.name, m.tier, m.price, m.period, m.description, JSON.stringify(m.items), m.sort, JSON.stringify(m.detail)
       );
     }
     // Produk layanan untuk paket iklan 3 in 1
     for (const mp of MOMENT_PRODUCTS) {
-      run(
-        "INSERT OR IGNORE INTO products (sku, name, category, unit, price, cost, stock, min_stock, taxable, description, active) VALUES (?, ?, 'jasa', ?, ?, 0, 0, 0, 0, ?, 1)",
-        mp.sku, mp.name, mp.unit, mp.price, mp.description
+      await run(
+        "INSERT INTO products (sku, name, category, unit, price, cost, stock, min_stock, taxable, description, active) SELECT ?, ?, 'jasa', ?, ?, 0, 0, 0, 0, ?, 1 WHERE NOT EXISTS (SELECT 1 FROM products WHERE sku = ?)",
+        mp.sku, mp.name, mp.unit, mp.price, mp.description, mp.sku
       );
     }
 
     // ── Transaksi & jurnal contoh yang koheren
-    seedTransactions(now, today, contactId, productId);
+    await seedTransactions(now, today, contactId, productId);
 
     // ── Saldo pembukaan: kas, bank, persediaan, aset — penyeimbang Modal Pemilik
-    setOpeningBalances();
+    await setOpeningBalances();
 
-    settingSet("seeded", "1");
+    await settingSet("seeded", "1");
   });
 }
 
 // Saldo pembukaan yang selalu seimbang (debit = kredit)
-export function setOpeningBalances() {
+export async function setOpeningBalances(): Promise<void> {
   const openings: Record<string, number> = {
     "11010": 25_000_000,   // Kas
     "11020": 185_000_000,  // Bank BCA
@@ -268,24 +270,24 @@ export function setOpeningBalances() {
     "12200": 36_000_000,   // Peralatan Studio (sisa nilai buku)
   };
   // Persediaan awal = nilai stok produk saat ini
-  const invValue = get<{ s: number }>(
+  const invValue = (await get<{ s: number }>(
     "SELECT COALESCE(SUM(stock * cost), 0) AS s FROM products WHERE category = 'produk'"
-  )?.s ?? 0;
+  ))?.s ?? 0;
   openings["11300"] = Math.round(invValue);
-  run("UPDATE accounts SET opening_balance = 0");
+  await run("UPDATE accounts SET opening_balance = 0");
   for (const [code, val] of Object.entries(openings)) {
-    run("UPDATE accounts SET opening_balance = ? WHERE code = ?", val, code);
+    await run("UPDATE accounts SET opening_balance = ? WHERE code = ?", val, code);
   }
   const totalDebit = Object.values(openings).reduce((s, v) => s + v, 0);
-  run("UPDATE accounts SET opening_balance = ? WHERE code = '31100'", totalDebit);
+  await run("UPDATE accounts SET opening_balance = ? WHERE code = '31100'", totalDebit);
 }
 
-function seedTransactions(
+async function seedTransactions(
   now: Date,
   today: string,
-  contactId: (name: string) => number | null,
-  productId: (sku: string) => number | null
-) {
+  contactId: (name: string) => Promise<number | null>,
+  productId: (sku: string) => Promise<number | null>
+): Promise<void> {
   const day = (monthsAgo: number, d: number) => {
     const dt = new Date(now.getFullYear(), now.getMonth() - monthsAgo, d);
     return iso(dt);
@@ -306,7 +308,7 @@ function seedTransactions(
       contact: "PT Cilegon Enggih Kreatif", brand: "swara-bestari", date: day(3, 5), due: day(3, 5), status: "terkirim",
       title: "Penempatan Billboard & Square — Kampanye Akhir Tahun",
       items: [
-        { description: "Iklan Billboard Swara Bestari 970×250 — 1 bulan", qty: 1, unit: "bulan", price: 1_000_000, discount: 0, tax_rate: 11, product_id: productId("IKL-SB-01"), account_code: "41100" },
+        { description: "Iklan Billboard Swara Bestari 970×250 — 1 bulan", qty: 1, unit: "bulan", price: 1_000_000, discount: 0, tax_rate: 11, product_id: await productId("IKL-SB-01"), account_code: "41100" },
         { description: "Iklan Square 300×250 — sidebar & dalam artikel", qty: 2, unit: "bulan", price: 450_000, discount: 0, tax_rate: 11, product_id: null, account_code: "41100" },
       ],
       paid: [{ date: day(3, 12), amount: 2_109_000, account: "11020", method: "Transfer Bank" }],
@@ -323,7 +325,7 @@ function seedTransactions(
       contact: "Fadil Labs", brand: "swara-bestari", date: day(2, 15), due: day(2, 15), status: "terkirim",
       title: "Paket Kemitraan Candra — Kampanye Citra Merek",
       items: [
-        { description: "Paket Kemitraan Candra (Swara Bestari) — 1 bulan", qty: 1, unit: "paket", price: 4_000_000, discount: 0, tax_rate: 11, product_id: productId("PKT-SB-CAN"), account_code: "41200" },
+        { description: "Paket Kemitraan Candra (Swara Bestari) — 1 bulan", qty: 1, unit: "paket", price: 4_000_000, discount: 0, tax_rate: 11, product_id: await productId("PKT-SB-CAN"), account_code: "41200" },
       ],
       paid: [{ date: day(2, 20), amount: 2_220_000, account: "11020", method: "Transfer Bank" }],
     },
@@ -331,8 +333,8 @@ function seedTransactions(
       contact: "Percetakan SOBNet", brand: "bestari-kids", date: day(1, 6), due: day(1, 6), status: "terkirim",
       title: "Iklan Banner Beranda & Galeri Bestari Kids",
       items: [
-        { description: "Iklan Banner Beranda Bestari Kids 1200×300", qty: 1, unit: "bulan", price: 1_500_000, discount: 0, tax_rate: 11, product_id: productId("IKL-BK-01"), account_code: "41100" },
-        { description: "Iklan Sidebar Bestari Kids 600×600", qty: 1, unit: "bulan", price: 900_000, discount: 0, tax_rate: 11, product_id: productId("IKL-BK-02"), account_code: "41100" },
+        { description: "Iklan Banner Beranda Bestari Kids 1200×300", qty: 1, unit: "bulan", price: 1_500_000, discount: 0, tax_rate: 11, product_id: await productId("IKL-BK-01"), account_code: "41100" },
+        { description: "Iklan Sidebar Bestari Kids 600×600", qty: 1, unit: "bulan", price: 900_000, discount: 0, tax_rate: 11, product_id: await productId("IKL-BK-02"), account_code: "41100" },
       ],
       paid: [{ date: day(1, 10), amount: 2_664_000, account: "11020", method: "Transfer Bank" }],
     },
@@ -340,7 +342,7 @@ function seedTransactions(
       contact: "Nur Irwantoro, M.Pd.", brand: "swara-bestari", date: day(1, 18), due: day(0, 2), status: "terkirim",
       title: "Poster Mitra Ruang Iklan — Swara Bestari",
       items: [
-        { description: "Iklan Half Page 300×600 — sidebar sticky (1 bulan)", qty: 1, unit: "bulan", price: 650_000, discount: 0, tax_rate: 11, product_id: productId("IKL-SB-02"), account_code: "41100" },
+        { description: "Iklan Half Page 300×600 — sidebar sticky (1 bulan)", qty: 1, unit: "bulan", price: 650_000, discount: 0, tax_rate: 11, product_id: await productId("IKL-SB-02"), account_code: "41100" },
         { description: "Iklan Leaderboard 728×90 — di antara blok artikel", qty: 1, unit: "bulan", price: 700_000, discount: 0, tax_rate: 11, product_id: null, account_code: "41100" },
       ],
       paid: [],
@@ -349,9 +351,9 @@ function seedTransactions(
       contact: "Koperasi Sekolah Cilegon", brand: "bestari-kids", date: day(0, 3), due: day(0, 3), status: "terkirim",
       title: "Penjualan Buku Antologi & Merchandise Bestari Kids",
       items: [
-        { description: "Buku Antologi Karya Anak — Cetak", qty: 20, unit: "buku", price: 85_000, discount: 0, tax_rate: 11, product_id: productId("BUK-BK-01"), account_code: "41600" },
-        { description: "Totebag Bestari Kids", qty: 10, unit: "pcs", price: 75_000, discount: 0, tax_rate: 11, product_id: productId("MER-BK-01"), account_code: "41600" },
-        { description: "Kartu Ucapan Ilustrasi Anak (paket 5)", qty: 5, unit: "paket", price: 40_000, discount: 0, tax_rate: 11, product_id: productId("KRT-BK-01"), account_code: "41600" },
+        { description: "Buku Antologi Karya Anak — Cetak", qty: 20, unit: "buku", price: 85_000, discount: 0, tax_rate: 11, product_id: await productId("BUK-BK-01"), account_code: "41600" },
+        { description: "Totebag Bestari Kids", qty: 10, unit: "pcs", price: 75_000, discount: 0, tax_rate: 11, product_id: await productId("MER-BK-01"), account_code: "41600" },
+        { description: "Kartu Ucapan Ilustrasi Anak (paket 5)", qty: 5, unit: "paket", price: 40_000, discount: 0, tax_rate: 11, product_id: await productId("KRT-BK-01"), account_code: "41600" },
       ],
       paid: [],
     },
@@ -359,30 +361,30 @@ function seedTransactions(
 
   for (const inv of invoices) {
     const totals = computeItemTotals(inv.items);
-    const docNo = `INV-${inv.date.slice(0, 4)}-${nextNumber("INV", 4)}`;
-    const res = run(
+    const docNo = `INV-${inv.date.slice(0, 4)}-${await nextNumber("INV", 4)}`;
+    const res = await run(
       `INSERT INTO documents (kind, doc_no, brand, doc_date, due_date, status, contact_id, title, subject, ref_no, items, subtotal, discount_total, tax_total, total, paid, notes, terms, meta, created_at, updated_at)
        VALUES ('invoice', ?, ?, ?, ?, 'terkirim', ?, ?, ?, '', ?, ?, ?, ?, ?, 0, ?, ?, '{}', ?, ?)`,
-      docNo, inv.brand, inv.date, inv.due, contactId(inv.contact), inv.title, inv.title, JSON.stringify(inv.items),
+      docNo, inv.brand, inv.date, inv.due, await contactId(inv.contact), inv.title, inv.title, JSON.stringify(inv.items),
       totals.subtotal, totals.discount_total, totals.tax_total, totals.total,
       "Pembayaran ditransfer ke rekening resmi redaksi. Cantumkan nomor invoice pada berita transfer.",
       "Pembayaran paling lambat 14 hari setelah invoice diterima. Harga belum termasuk PPN bila berlaku.",
       new Date().toISOString(), new Date().toISOString()
     );
     const docId = res.lastInsertRowid;
-    journalForInvoice({ id: docId, doc_no: docNo, doc_date: inv.date, total: totals.total, tax_total: totals.tax_total, items: inv.items, brand: inv.brand });
+    await journalForInvoice({ id: docId, doc_no: docNo, doc_date: inv.date, total: totals.total, tax_total: totals.tax_total, items: inv.items, brand: inv.brand });
 
     // Kurangi stok & catat HPP untuk produk fisik
     for (const it of inv.items) {
       if (!it.product_id) continue;
-      const prod = get<{ category: string; cost: number; name: string; id: number }>(
+      const prod = await get<{ category: string; cost: number; name: string; id: number }>(
         "SELECT id, category, cost, name FROM products WHERE id = ?",
         it.product_id
       );
       if (!prod || prod.category !== "produk") continue;
-      run("UPDATE products SET stock = stock - ? WHERE id = ?", it.qty, prod.id);
+      await run("UPDATE products SET stock = stock - ? WHERE id = ?", it.qty, prod.id);
       if (prod.cost > 0) {
-        postJournal({
+        await postJournal({
           je_date: inv.date,
           memo: `HPP penjualan ${docNo} — ${prod.name}`,
           ref: docNo,
@@ -398,17 +400,17 @@ function seedTransactions(
 
     if (inv.paid) {
       for (const p of inv.paid) {
-        const pr = run(
+        const pr = await run(
           "INSERT INTO payments (document_id, brand, pay_date, amount, method, account_code, reference, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?)",
           docId, inv.brand, p.date, p.amount, p.method, p.account, `TRX-${p.date.replace(/-/g, "")}`, new Date().toISOString()
         );
-        run("UPDATE documents SET paid = paid + ? WHERE id = ?", p.amount, docId);
-        journalForPayment({ id: pr.lastInsertRowid, document_id: docId, pay_date: p.date, amount: p.amount, account_code: p.account, method: p.method });
+        await run("UPDATE documents SET paid = paid + ? WHERE id = ?", p.amount, docId);
+        await journalForPayment({ id: pr.lastInsertRowid, document_id: docId, pay_date: p.date, amount: p.amount, account_code: p.account, method: p.method });
       }
-      const d = get<{ paid: number; total: number }>("SELECT paid, total FROM documents WHERE id = ?", docId);
+      const d = await get<{ paid: number; total: number }>("SELECT paid, total FROM documents WHERE id = ?", docId);
       if (d) {
         const st = d.paid + 0.5 >= d.total ? "lunas" : d.paid > 0 ? "sebagian" : "terkirim";
-        run("UPDATE documents SET status = ? WHERE id = ?", st, docId);
+        await run("UPDATE documents SET status = ? WHERE id = ?", st, docId);
       }
     }
   }
@@ -426,14 +428,14 @@ function seedTransactions(
   ];
   for (const b of bills) {
     const totals = computeItemTotals(b.items);
-    const docNo = `BILL-${b.date.slice(0, 4)}-${nextNumber("BILL", 4)}`;
-    const r = run(
+    const docNo = `BILL-${b.date.slice(0, 4)}-${await nextNumber("BILL", 4)}`;
+    const r = await run(
       `INSERT INTO documents (kind, doc_no, brand, doc_date, due_date, status, contact_id, title, subject, ref_no, items, subtotal, discount_total, tax_total, total, paid, notes, terms, meta, created_at, updated_at)
        VALUES ('bill', ?, ?, ?, ?, 'terkirim', ?, ?, ?, '', ?, ?, ?, ?, ?, 0, '', '', '{}', ?, ?)`,
-      docNo, b.brand, b.date, b.date, contactId(b.contact), b.title, b.title, JSON.stringify(b.items),
+      docNo, b.brand, b.date, b.date, await contactId(b.contact), b.title, b.title, JSON.stringify(b.items),
       totals.subtotal, totals.discount_total, totals.tax_total, totals.total, new Date().toISOString(), new Date().toISOString()
     );
-    journalForBill({ id: r.lastInsertRowid, doc_no: docNo, doc_date: b.date, total: totals.total, tax_total: totals.tax_total, items: b.items });
+    await journalForBill({ id: r.lastInsertRowid, doc_no: docNo, doc_date: b.date, total: totals.total, tax_total: totals.tax_total, items: b.items });
   }
 
   // ── Transaksi kas: beban bulanan
@@ -451,12 +453,12 @@ function seedTransactions(
   for (const e of expenses) {
     const date = day(e.monthsAgo, Math.min(e.day, 28));
     if (date > today) continue;
-    const trxNo = `TRX-${date.slice(0, 4)}-${nextNumber("TRX", 4)}`;
-    const r = run(
+    const trxNo = `TRX-${date.slice(0, 4)}-${await nextNumber("TRX", 4)}`;
+    const r = await run(
       "INSERT INTO transactions (kind, trx_no, trx_date, brand, contact_id, category, account_code, amount, payment_method, reference, description, created_at) VALUES ('expense', ?, ?, ?, NULL, ?, ?, ?, ?, '', ?, ?)",
       trxNo, date, e.brand === "all" ? "" : e.brand, e.category, e.acct, e.amount, "Transfer Bank", e.desc, new Date().toISOString()
     );
-    journalForTransaction({ id: r.lastInsertRowid, kind: "expense", trx_no: trxNo, trx_date: date, account_code: e.acct, category: e.category, amount: e.amount, description: e.desc });
+    await journalForTransaction({ id: r.lastInsertRowid, kind: "expense", trx_no: trxNo, trx_date: date, account_code: e.acct, category: e.category, amount: e.amount, description: e.desc });
   }
   // Pendapatan lain: event & penjualan langsung
   const incomes: { monthsAgo: number; day: number; brand: string; category: string; amount: number; desc: string; acct: string }[] = [
@@ -467,12 +469,12 @@ function seedTransactions(
   for (const i of incomes) {
     const date = day(i.monthsAgo, i.day);
     if (date > today) continue;
-    const trxNo = `TRX-${date.slice(0, 4)}-${nextNumber("TRX", 4)}`;
-    const r = run(
+    const trxNo = `TRX-${date.slice(0, 4)}-${await nextNumber("TRX", 4)}`;
+    const r = await run(
       "INSERT INTO transactions (kind, trx_no, trx_date, brand, contact_id, category, account_code, amount, payment_method, reference, description, created_at) VALUES ('income', ?, ?, ?, NULL, ?, ?, ?, ?, '', ?, ?)",
       trxNo, date, i.brand, i.category, i.acct, i.amount, "Transfer Bank", i.desc, new Date().toISOString()
     );
-    journalForTransaction({ id: r.lastInsertRowid, kind: "income", trx_no: trxNo, trx_date: date, account_code: i.acct, category: i.category, amount: i.amount, description: i.desc });
+    await journalForTransaction({ id: r.lastInsertRowid, kind: "income", trx_no: trxNo, trx_date: date, account_code: i.acct, category: i.category, amount: i.amount, description: i.desc });
   }
 
   // ── Aset tetap (perolehan; saldo pembukaan aset sudah mencakup nilai buku berjalan)
@@ -482,7 +484,7 @@ function seedTransactions(
     { name: "Meja & Kursi Rapat Redaksi", category: "Peralatan Kantor", date: day(4, 5), cost: 9_000_000, salvage: 500_000, life: 60, acct: "12100" },
   ];
   for (const a of assets) {
-    run(
+    await run(
       "INSERT INTO assets (name, category, purchase_date, cost, salvage, life_months, account_code, notes, dep_months, active) VALUES (?, ?, ?, ?, ?, ?, ?, '', 0, 1)",
       a.name, a.category, a.date, a.cost, a.salvage, a.life, a.acct
     );
@@ -504,29 +506,29 @@ function seedTransactions(
     },
   ];
   for (const l of letters) {
-    run(
+    await run(
       "INSERT INTO letters (letter_no, brand, letter_date, type, recipient, recipient_address, subject, body, meta, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?)",
       l.no, l.brand, l.date, l.type, l.recipient, l.recipient_address, l.subject, l.body, new Date().toISOString(), new Date().toISOString()
     );
   }
 
   // ── Deal iklan contoh
-  run(
+  await run(
     "INSERT INTO ad_deals (deal_no, brand, contact_id, package_id, slot_ids, title, start_date, end_date, value, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)",
-    "DEAL-2026-0001", "swara-bestari", contactId("Fadil Labs"),
-    get<{ id: number }>("SELECT id FROM packages WHERE brand = 'swara-bestari' AND name = 'Candra'")?.id ?? null,
+    "DEAL-2026-0001", "swara-bestari", await contactId("Fadil Labs"),
+    (await get<{ id: number }>("SELECT id FROM packages WHERE brand = 'swara-bestari' AND name = 'Candra'"))?.id ?? null,
     "[]", "Kampanye Citra Merek Fadil Labs — Paket Candra", day(2, 15), addMonths(day(2, 15), 1), 4_440_000, "berjalan", new Date().toISOString()
   );
-  run(
+  await run(
     "INSERT INTO ad_deals (deal_no, brand, contact_id, package_id, slot_ids, title, start_date, end_date, value, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)",
-    "DEAL-2026-0002", "bestari-kids", contactId("Studio Seni Nusantara"),
-    get<{ id: number }>("SELECT id FROM packages WHERE brand = 'bestari-kids' AND name = 'Ruang Cerita'")?.id ?? null,
+    "DEAL-2026-0002", "bestari-kids", await contactId("Studio Seni Nusantara"),
+    (await get<{ id: number }>("SELECT id FROM packages WHERE brand = 'bestari-kids' AND name = 'Ruang Cerita'"))?.id ?? null,
     "[]", "Paket Ruang Cerita — Studio Seni Nusantara", day(2, 8), addMonths(day(2, 8), 1), 3_885_000, "berjalan", new Date().toISOString()
   );
 
   // ── Proposal penawaran contoh (quote + meta peta slot)
-  const slotId = (brand: string, code: string) => get<{ id: number }>("SELECT id FROM ad_slots WHERE brand = ? AND code = ?", brand, code)?.id ?? null;
-  const pkgId = (brand: string, name: string) => get<{ id: number }>("SELECT id FROM packages WHERE brand = ? AND name = ?", brand, name)?.id ?? null;
+  const slotId = async (brand: string, code: string) => (await get<{ id: number }>("SELECT id FROM ad_slots WHERE brand = ? AND code = ?", brand, code))?.id ?? null;
+  const pkgId = async (brand: string, name: string) => (await get<{ id: number }>("SELECT id FROM packages WHERE brand = ? AND name = ?", brand, name))?.id ?? null;
   const proposals: { brand: string; contact: string; title: string; status: string; periode: string; slotCodes: string[]; pkg: string; items: { description: string; qty: number; unit: string; price: number; discount: number; tax_rate: number }[]; catatan?: string }[] = [
     {
       brand: "swara-bestari", contact: "Fadil Labs", title: "Proposal Kerja Sama & Penempatan Iklan — Kampanye Citra Merek", status: "terkirim", periode: "Januari – Maret 2027",
@@ -555,22 +557,22 @@ function seedTransactions(
   ];
   for (const pr of proposals) {
     const totals = computeItemTotals(pr.items);
-    const docNo = `PNW-${today.slice(0, 4)}-${nextNumber("PNW", 4)}`;
-    const slotIds = pr.slotCodes.map((c) => slotId(pr.brand, c)).filter((x): x is number => x !== null);
+    const docNo = `PNW-${today.slice(0, 4)}-${await nextNumber("PNW", 4)}`;
+    const slotIds = (await Promise.all(pr.slotCodes.map((c) => slotId(pr.brand, c)))).filter((x): x is number => x !== null);
     const meta = {
       type: "penawaran",
       periode: pr.periode,
       validity_days: 14,
       payment_terms: "50% di muka, 50% sebelum penayangan berakhir",
-      package_ids: [pkgId(pr.brand, pr.pkg)].filter((x): x is number => x !== null),
+      package_ids: [(await pkgId(pr.brand, pr.pkg))].filter((x): x is number => x !== null),
       slot_ids: slotIds,
       selected_items: pr.items,
       catatan: pr.catatan || "",
     };
-    run(
+    await run(
       `INSERT INTO documents (kind, doc_no, brand, doc_date, due_date, status, contact_id, title, subject, ref_no, items, subtotal, discount_total, tax_total, total, paid, notes, terms, meta, created_at, updated_at)
        VALUES ('quote', ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 0, '', '', ?, ?, ?)`,
-      docNo, pr.brand, day(0, 1), addMonths(day(0, 1), 14), pr.status, contactId(pr.contact), pr.title, pr.title,
+      docNo, pr.brand, day(0, 1), addMonths(day(0, 1), 14), pr.status, await contactId(pr.contact), pr.title, pr.title,
       JSON.stringify(pr.items), totals.subtotal, totals.discount_total, totals.tax_total, totals.total, JSON.stringify(meta),
       now.toISOString(), now.toISOString()
     );
@@ -583,27 +585,27 @@ function seedTransactions(
 //  Idempoten: hanya menambah paket momen yang belum ada, sehingga
 //  database lama (sebelum fitur paket momen) ikut terisi otomatis.
 // ─────────────────────────────────────────────────────────────
-export function ensureMomentCatalog() {
-  const seeded = get<{ value: string }>("SELECT value FROM settings WHERE key = 'seeded'");
+export async function ensureMomentCatalog(): Promise<void> {
+  const seeded = await get<{ value: string }>("SELECT value FROM settings WHERE key = 'seeded'");
   if (seeded?.value !== "1") return; // runSeed akan mengisi semuanya sekaligus
   let changed = false;
   for (const m of MOMENT_PACKAGES) {
-    const exists = get<{ id: number }>("SELECT id FROM packages WHERE brand = ? AND name = ?", m.brand, m.name);
+    const exists = await get<{ id: number }>("SELECT id FROM packages WHERE brand = ? AND name = ?", m.brand, m.name);
     if (exists) continue;
-    run(
+    await run(
       "INSERT INTO packages (brand, name, tier, price, period, description, items, featured, active, sort, moment_detail) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)",
       m.brand, m.name, m.tier, m.price, m.period, m.description, JSON.stringify(m.items), m.sort, JSON.stringify(m.detail)
     );
     changed = true;
   }
   for (const mp of MOMENT_PRODUCTS) {
-    const exists = get<{ id: number }>("SELECT id FROM products WHERE sku = ?", mp.sku);
+    const exists = await get<{ id: number }>("SELECT id FROM products WHERE sku = ?", mp.sku);
     if (exists) continue;
-    run(
+    await run(
       "INSERT INTO products (sku, name, category, unit, price, cost, stock, min_stock, taxable, description, active) VALUES (?, ?, 'jasa', ?, ?, 0, 0, 0, 0, ?, 1)",
       mp.sku, mp.name, mp.unit, mp.price, mp.description
     );
     changed = true;
   }
-  if (changed) settingSet("moment_catalog_version", "1");
+  if (changed) await settingSet("moment_catalog_version", "1");
 }

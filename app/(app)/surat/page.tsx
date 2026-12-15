@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   if (sp.q) { where.push("(lower(letter_no) LIKE ? OR lower(subject) LIKE ? OR lower(recipient) LIKE ?)"); const q = `%${sp.q.toLowerCase()}%`; params.push(q, q, q); }
   if (sp.brand) { where.push("brand = ?"); params.push(sp.brand); }
   if (sp.type) { where.push("type = ?"); params.push(sp.type); }
-  const letters = all<{ id: number; letter_no: string; brand: string; letter_date: string; type: string; recipient: string; subject: string }>(
+  const letters = await all<{ id: number; letter_no: string; brand: string; letter_date: string; type: string; recipient: string; subject: string }>(
     `SELECT id, letter_no, brand, letter_date, type, recipient, subject FROM letters WHERE ${where.join(" AND ")} ORDER BY letter_date DESC, id DESC LIMIT 300`,
     ...params
   );

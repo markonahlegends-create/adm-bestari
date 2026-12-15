@@ -26,7 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   if (sp.from) { where.push("t.trx_date >= ?"); params.push(sp.from); }
   if (sp.to) { where.push("t.trx_date <= ?"); params.push(sp.to); }
 
-  const rows = all<{ id: number; kind: string; trx_no: string; trx_date: string; brand: string; description: string; amount: number; payment_method: string; reference: string; account_name: string; category_name: string; contact_name: string; doc_id: number | null }>(
+  const rows = await all<{ id: number; kind: string; trx_no: string; trx_date: string; brand: string; description: string; amount: number; payment_method: string; reference: string; account_name: string; category_name: string; contact_name: string; doc_id: number | null }>(
     `SELECT t.id, t.kind, t.trx_no, t.trx_date, t.brand, t.description, t.amount, t.payment_method, t.reference, t.doc_id,
             COALESCE(ac.name, t.account_code) AS account_name, COALESCE(cat.name, t.category) AS category_name, COALESCE(c.name, '') AS contact_name
        FROM transactions t
@@ -39,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   );
   const income = rows.filter((r) => r.kind === "income").reduce((s, r) => s + r.amount, 0);
   const expense = rows.filter((r) => r.kind === "expense").reduce((s, r) => s + r.amount, 0);
-  const balances = cashAccountsBalances(new Date().toISOString().slice(0, 10));
+  const balances = await cashAccountsBalances(new Date().toISOString().slice(0, 10));
   const totalCash = balances.reduce((s, b) => s + b.balance, 0);
 
   return (

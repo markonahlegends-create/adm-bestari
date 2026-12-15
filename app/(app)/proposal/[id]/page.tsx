@@ -10,11 +10,11 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const doc = getDocument(Number(id));
+  const doc = await getDocument(Number(id));
   if (!doc || doc.kind !== "quote") notFound();
-  const slots = all<AdSlotRow>("SELECT * FROM ad_slots WHERE active = 1 ORDER BY brand, sort, id");
-  const packages = all<PackageRow>("SELECT * FROM packages WHERE active = 1 ORDER BY brand, sort, id");
-  const ledgers = all<{ brand: string; name: string; publisher: string; frequency: string; circulation: number; readers: number; audience_note: string }>("SELECT * FROM ledgers WHERE active = 1 ORDER BY brand, id");
+  const slots = await all<AdSlotRow>("SELECT * FROM ad_slots WHERE active = 1 ORDER BY brand, sort, id");
+  const packages = await all<PackageRow>("SELECT * FROM packages WHERE active = 1 ORDER BY brand, sort, id");
+  const ledgers = await all<{ brand: string; name: string; publisher: string; frequency: string; circulation: number; readers: number; audience_note: string }>("SELECT * FROM ledgers WHERE active = 1 ORDER BY brand, id");
   const ledgerMap: Record<string, (typeof ledgers)[number] | null> = {};
   for (const l of ledgers) if (!ledgerMap[l.brand]) ledgerMap[l.brand] = l;
   const meta = (doc.meta_parsed || {}) as Record<string, unknown>;
@@ -32,9 +32,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <PageTop title={`Proposal ${doc.doc_no}`} subtitle={doc.contact_name ? `Untuk ${doc.contact_name}` : "Detail proposal"} />
       <ProposalWorkspace
         doc={{ id: doc.id, doc_no: doc.doc_no, brand: doc.brand, doc_date: doc.doc_date, status: doc.status, contact_id: doc.contact_id, title: doc.title || "Proposal Kerja Sama & Penempatan Iklan", meta: metaTyped }}
-        brands={getBrands()}
-        company={getCompany()}
-        contacts={listContacts()}
+        brands={await getBrands()}
+        company={await getCompany()}
+        contacts={await listContacts()}
         slots={slots}
         packages={packages}
         ledgers={ledgerMap}
