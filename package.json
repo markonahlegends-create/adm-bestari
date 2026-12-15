@@ -7,7 +7,9 @@
     "dev": "next dev -H 0.0.0.0 -p 3000",
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p 3000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:vercel": "tsx scripts/prepare-db.ts && next build",
+    "db:prepare": "tsx scripts/prepare-db.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

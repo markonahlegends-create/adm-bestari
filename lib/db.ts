@@ -506,20 +506,34 @@ async function migrate(st: DbState): Promise<void> {
 }
 
 async function seedIfEmpty(st: DbState): Promise<void> {
-  const row = await st.exec(prepare("SELECT value FROM settings WHERE key = ?"), ["seeded"]);
+  // Seed dianggap tuntas hanya bila penanda "seeded" ada DAN tabel inti berisi.
+  const row = await st.exec(
+    prepare("SELECT value FROM settings WHERE key = ?"),
+    ["seeded"]
+  );
   const flag = row.rows[0] as { value?: string } | undefined;
-  if (flag?.value === "1") return;
+  if (flag?.value === "1") {
+    const chk = await st.exec(prepare("SELECT count(*)::int AS n FROM accounts"), []);
+    if (Number((chk.rows[0] as { n?: number })?.n ?? 0) > 0) return;
+  }
   if (st.kind === "pg") {
     // Kunci advisory transaksi agar dua instance serverless tidak melakukan seed ganda.
     await tx(async () => {
       await get("SELECT pg_advisory_xact_lock(773311)");
-      const again = await get<{ value: string }>("SELECT value FROM settings WHERE key = ?", "seeded");
-      if (again?.value === "1") return;
+      await wipePartial();
       await runSeed();
     });
     return;
   }
+  await wipePartial();
   await runSeed();
+}
+
+// Membersihkan sisa seed yang terputus (mis. data parsial) sebelum seed ulang.
+// Memakai eksekutor aktif (transaksi) agar seluruhnya atomik.
+async function wipePartial(): Promise<void> {
+  // Urutan terbalik menghormati foreign key; migrate() sudah memastikan semua tabel ada.
+  for (const t of [...TABLES].reverse()) await run(`DELETE FROM ${t}`);
 }
 
 /** Pastikan koneksi, skema, dan data awal siap. Dipanggil otomatis sebelum kueri pertama. */
