@@ -316,30 +316,74 @@ body {
   }
   html,
   body {
+    height: auto !important;
+    min-height: 0 !important;
     background: #fff !important;
   }
-  .no-print {
-    display: none !important;
+  /* Panel pratinjau di layar memakai `hidden lg:block` / `hidden xl:block`
+     (tersembunyi saat tab Edit aktif). Saat mencetak, lebar kertas A4 hanya
+     ~794px CSS (di bawah breakpoint lg/xl), sehingga tanpa aturan ini panel
+     pratinjau tetap `display:none` dan hasil cetak/PDF kosong putih. */
+  .app-shell,
+  .doc-grid {
+    display: block !important;
+    min-height: 0 !important;
+    height: auto !important;
   }
   .print-area {
+    display: block !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #fff !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .sheet-zoom {
+    zoom: 1 !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    display: block !important;
+  }
+  .sheet-zoom > * {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
   }
   .sheet {
     width: 210mm;
-    min-height: 297mm;
+    min-height: 296.5mm;
     margin: 0 !important;
     box-shadow: none !important;
-    page-break-after: always;
     border-radius: 0 !important;
+    overflow: visible !important;
+    break-inside: auto;
+    page-break-after: always;
+    break-after: page;
   }
   .sheet:last-child {
     page-break-after: auto;
+    break-after: auto;
+  }
+  .sheet tr {
+    break-inside: avoid;
+  }
+  .sheet thead {
+    display: table-header-group;
   }
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+  /* Harus berada setelah .print-area agar menang bila sebuah elemen memiliki
+     kedua kelas sekaligus. */
+  .no-print {
+    display: none !important;
+  }
+  /* Jangan biarkan animasi/transformasi apa pun menahan elemen di luar halaman cetak. */
+  .fade-up {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
 
@@ -350,10 +394,5 @@ body {
 @media (min-width: 1400px) {
   .sheet-zoom {
     zoom: 0.72;
-  }
-}
-@media print {
-  .sheet-zoom {
-    zoom: 1 !important;
   }
 }

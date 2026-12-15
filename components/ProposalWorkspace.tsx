@@ -137,7 +137,7 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
 
       {error && <div className="no-print mx-4 mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700 lg:mx-7">{error}</div>}
 
-      <div className="grid flex-1 gap-0 xl:grid-cols-[minmax(0,470px)_minmax(0,1fr)]">
+      <div className="doc-grid grid flex-1 gap-0 xl:grid-cols-[minmax(0,470px)_minmax(0,1fr)]">
         {/* EDITOR */}
         <div className={`no-print border-r border-[#1f2a44]/8 p-4 lg:p-6 ${tab === "preview" ? "hidden xl:block" : ""}`}>
           {docId > 0 && (
@@ -271,7 +271,7 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
         </div>
 
         {/* PRATINJAU */}
-        <div className={`print-area bg-[#e9e3d6] p-3 lg:p-6 ${tab === "edit" ? "hidden xl:block" : ""}`}>
+        <div className={`print-area bg-[#e9e3d6] p-3 lg:p-6 ${tab === "edit" ? "hidden xl:block print:block" : ""}`}>
           <div className="no-print mb-3 flex items-center justify-between">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#6b7488]">Pratinjau proposal · {brandObj.name} · 5 halaman A4</p>
             <button type="button" onClick={() => window.print()} className="btn btn-outline btn-sm"><Eye className="h-3.5 w-3.5" /> Cetak PDF</button>

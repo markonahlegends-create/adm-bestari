@@ -232,7 +232,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
         <div className="no-print mx-4 mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700 lg:mx-7">{error}</div>
       )}
 
-      <div className="grid flex-1 gap-0 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
+      <div className="doc-grid grid flex-1 gap-0 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
         {/* ── PANEL EDITOR ─────────────────────────────── */}
         <div className={`no-print border-r border-[#1f2a44]/8 p-4 lg:p-6 ${tab === "preview" ? "hidden lg:block" : ""}`}>
           {/* Status & aksi */}
@@ -517,7 +517,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
         </div>
 
         {/* ── PANEL PRATINJAU ──────────────────────────── */}
-        <div className={`print-area bg-[#e9e3d6] p-3 lg:p-6 ${tab === "edit" ? "hidden lg:block" : ""}`}>
+        <div className={`print-area bg-[#e9e3d6] p-3 lg:p-6 ${tab === "edit" ? "hidden lg:block print:block" : ""}`}>
           <div className="no-print mb-3 flex items-center justify-between">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#6b7488]">
               Pratinjau dokumen · A4 · <span className="text-[#a63d28]">{brandObj.name}</span>

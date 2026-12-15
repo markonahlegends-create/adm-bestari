@@ -123,7 +123,7 @@ export default function LetterEditor({ letter, brands, company, isNew, contacts 
 
       {error && <div className="no-print mx-4 mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700 lg:mx-7">{error}</div>}
 
-      <div className="grid flex-1 gap-0 xl:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
+      <div className="doc-grid grid flex-1 gap-0 xl:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
         {/* Form */}
         <div className="no-print border-r border-[#1f2a44]/8 p-4 lg:p-6">
           <div className="card mb-4 p-4">
