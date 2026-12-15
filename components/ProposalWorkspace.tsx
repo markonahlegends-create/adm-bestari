@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft, Save, Printer, Plus, Trash2, ArrowRightLeft, CheckCircle2, Send, XCircle, Trash, Eye } from "lucide-react";
 import type { AdSlotRow, Brand, BrandKey, Company, Contact, InvoiceItem, PackageRow } from "@/lib/types";
 import { ProposalDoc } from "@/components/docs/ProposalDoc";
+import ContactPicker from "@/components/ContactPicker";
+import { isMomentPackage } from "@/lib/momentPackages";
 import { formatRp, formatDateShort, docStatusLabel, docStatusClass } from "@/lib/format";
 import { saveProposal, setProposalStatus, deleteProposal, proposalToInvoice } from "@/app/actions/letters";
 
@@ -70,11 +73,11 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
     setError("");
     startTransition(async () => {
       try {
-        const out = await saveProposal({
+        const out = await unwrap(saveProposal({
           id: docId || undefined, brand, doc_date: docDate, contact_id: contactId, title, periode,
           validity_days: validity, payment_terms: paymentTerms, catatan,
           package_ids: packageIds, slot_ids: slotIds, items,
-        });
+        }));
         setDocId(out.id);
         setSavedMsg(true);
         setTimeout(() => setSavedMsg(false), 2500);
@@ -89,21 +92,21 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
   const changeStatus = (s: string) => {
     if (!docId) return;
     startTransition(async () => {
-      try { await setProposalStatus(docId, s); setStatus(s); router.refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Gagal mengubah status."); }
+      try { await unwrap(setProposalStatus(docId, s)); setStatus(s); router.refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Gagal mengubah status."); }
     });
   };
 
   const toInvoice = () => {
     if (!docId) return;
     startTransition(async () => {
-      try { const out = await proposalToInvoice(docId); router.push(`/invoice/${out.invoiceId}`); } catch (e) { setError(e instanceof Error ? e.message : "Gagal membuat invoice."); }
+      try { const out = await unwrap(proposalToInvoice(docId)); router.push(`/invoice/${out.invoiceId}`); } catch (e) { setError(e instanceof Error ? e.message : "Gagal membuat invoice."); }
     });
   };
 
   const remove = () => {
     if (!docId) return;
     if (!window.confirm("Hapus proposal ini?")) return;
-    startTransition(async () => { await deleteProposal(docId); router.push("/proposal"); });
+    startTransition(async () => { await unwrap(deleteProposal(docId)); router.push("/proposal"); });
   };
 
   const previewDoc = {
@@ -163,11 +166,21 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
             </div>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <div className="col-span-2">
-                <label className="label">Ditujukan kepada</label>
-                <select className="select" value={contactId ?? ""} onChange={(e) => setContactId(e.target.value ? Number(e.target.value) : null)}>
-                  <option value="">— Calon mitra (umum) —</option>
-                  {contacts.map((c) => (<option key={c.id} value={c.id}>{c.name}{c.company_name && c.company_name !== c.name ? ` — ${c.company_name}` : ""}</option>))}
-                </select>
+                <ContactPicker
+                  contacts={contacts}
+                  value={contactId}
+                  onChange={setContactId}
+                  defaultType="customer"
+                  noneLabel="— Calon mitra (umum) —"
+                  label="Ditujukan kepada"
+                  hint={contact ? `Proposal ini ditujukan kepada ${contact.name}${contact.company_name && contact.company_name !== contact.name ? ` — ${contact.company_name}` : ""}.` : "Belum ada calon mitra. Pilih dari daftar atau tambahkan pelanggan/vendor/mitra baru."}
+                />
+                {contact && (
+                  <div className="mt-1.5 rounded-lg bg-[#faf7f0] px-3 py-2 text-[11px] leading-snug text-[#5b6478]">
+                    {[contact.company_name, contact.address, contact.city].filter(Boolean).join(" · ")}
+                    {(contact.email || contact.phone) ? <span className="block">{[contact.email, contact.phone].filter(Boolean).join(" · ")}</span> : null}
+                  </div>
+                )}
               </div>
               <div className="col-span-2"><label className="label">Judul proposal</label><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
               <div><label className="label">Tanggal</label><input type="date" className="input" value={docDate} onChange={(e) => setDocDate(e.target.value)} /></div>
@@ -197,14 +210,29 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
               })}
             </div>
 
-            <h3 className="mt-5 mb-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#6b7488]">Paket kemitraan yang ditawarkan</h3>
+            <h3 className="mt-5 mb-1 text-xs font-extrabold uppercase tracking-[0.14em] text-[#6b7488]">Paket kemitraan &amp; paket momen yang ditawarkan</h3>
+            <p className="mb-2 text-[11px] text-[#8a93a8]">Paket momen (Nataru, Ramadan–Idul Fitri, HUT RI, Hari Anak, Hari Guru, wisuda) tampil dengan format baku A–D di halaman khusus proposal.</p>
             <div className="grid grid-cols-1 gap-1.5">
-              {brandPackages.map((p) => {
+              {[...brandPackages].sort((a, b) => Number(Boolean(b.moment_detail)) - Number(Boolean(a.moment_detail)) || a.sort - b.sort || a.id - b.id).map((p) => {
                 const on = packageIds.includes(p.id);
+                const moment = Boolean(p.moment_detail) || isMomentPackage(p);
+                const itemLabel = `Paket ${p.name}${p.tier ? ` — ${p.tier}` : ""}`;
+                const hasItem = items.some((it) => (it.description || "").startsWith(`Paket ${p.name}`));
+                const togglePkg = () => {
+                  toggle(packageIds, setPackageIds, p.id);
+                  if (!on) {
+                    if (!hasItem) setItems((arr) => [...arr, { description: itemLabel, qty: 1, unit: "paket", price: p.price, discount: 0, tax_rate: 0, account_code: "41200" }]);
+                  } else {
+                    setItems((arr) => arr.filter((it) => !(it.description || "").startsWith(`Paket ${p.name}`)));
+                  }
+                };
                 return (
                   <label key={p.id} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition ${on ? "border-[#b08736] bg-[#f7f0dd]" : "border-[#1f2a44]/10 bg-white"}`}>
-                    <input type="checkbox" checked={on} onChange={() => toggle(packageIds, setPackageIds, p.id)} className="shrink-0" />
-                    <span className="min-w-0 flex-1 truncate font-bold text-[#1f2a44]">{p.name} <span className="font-normal text-[#8d97ab]">· {p.tier}</span></span>
+                    <input type="checkbox" checked={on} onChange={togglePkg} className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate font-bold text-[#1f2a44]">
+                      {moment && <span className="mr-1 rounded bg-[#a63d28]/10 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#a63d28]">Momen</span>}
+                      {p.name} <span className="font-normal text-[#8d97ab]">· {p.tier}</span>
+                    </span>
                     <span className="shrink-0 text-[11px] font-bold text-[#8e6a2a]">{formatRp(p.price)} {p.period}</span>
                   </label>
                 );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, X, Save, ChevronDown, ChevronRight } from "lucide-react";
 import { saveManualJournal, deleteManualJournal } from "@/app/actions/finance";
@@ -56,7 +57,7 @@ export default function JournalManager({ journals, accounts, from, to, sources }
     if (!form.memo.trim()) return setError("Memo jurnal wajib diisi.");
     startTransition(async () => {
       try {
-        await saveManualJournal(form);
+        await unwrap(saveManualJournal(form));
         setModal(false);
         setForm({ je_date: new Date().toISOString().slice(0, 10), memo: "", ref: "", lines: [{ account_code: "", debit: 0, credit: 0, memo: "" }, { account_code: "", debit: 0, credit: 0, memo: "" }] });
         router.refresh();
@@ -69,7 +70,7 @@ export default function JournalManager({ journals, accounts, from, to, sources }
   const remove = (id: number) => {
     if (!window.confirm("Hapus jurnal manual ini?")) return;
     startTransition(async () => {
-      try { await deleteManualJournal(id); router.refresh(); } catch (e2) { setError(e2 instanceof Error ? e2.message : "Gagal menghapus."); }
+      try { await unwrap(deleteManualJournal(id)); router.refresh(); } catch (e2) { setError(e2 instanceof Error ? e2.message : "Gagal menghapus."); }
     });
   };
 

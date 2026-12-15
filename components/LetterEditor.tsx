@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft, Save, Trash2, Sparkles } from "lucide-react";
-import type { Brand, BrandKey, Company } from "@/lib/types";
+import type { Brand, BrandKey, Company, Contact } from "@/lib/types";
+import ContactPicker from "@/components/ContactPicker";
 import { LETTER_TYPES, LetterSheet } from "@/components/docs/SuratDocs";
 import { saveLetter, deleteLetter } from "@/app/actions/letters";
 
@@ -59,11 +61,12 @@ const TEMPLATES: Record<string, { subject: string; body: (brandName: string, com
   },
 };
 
-export default function LetterEditor({ letter, brands, company, isNew }: { letter: LetterForm; brands: Record<BrandKey, Brand>; company: Company; isNew?: boolean }) {
+export default function LetterEditor({ letter, brands, company, isNew, contacts = [] }: { letter: LetterForm; brands: Record<BrandKey, Brand>; company: Company; isNew?: boolean; contacts?: Contact[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [form, setForm] = useState<LetterForm>(letter);
   const [error, setError] = useState("");
+  const [contactId, setContactId] = useState<number | null>(null);
   const brand = brands[(form.brand as BrandKey) in brands ? (form.brand as BrandKey) : "bestari-kids"];
 
   const set = (patch: Partial<LetterForm>) => setForm((f) => ({ ...f, ...patch }));
@@ -72,7 +75,7 @@ export default function LetterEditor({ letter, brands, company, isNew }: { lette
     setError("");
     startTransition(async () => {
       try {
-        const out = await saveLetter({
+        const out = await unwrap(saveLetter({
           id: form.id,
           brand: form.brand,
           letter_date: form.letter_date,
@@ -85,7 +88,7 @@ export default function LetterEditor({ letter, brands, company, isNew }: { lette
           tembusan: form.tembusan,
           signer: form.signer,
           signer_title: form.signer_title,
-        });
+        }));
         router.push(`/surat/${out.id}`);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Gagal menyimpan surat.");
@@ -97,7 +100,7 @@ export default function LetterEditor({ letter, brands, company, isNew }: { lette
     if (!form.id) return;
     if (!window.confirm("Hapus surat ini?")) return;
     startTransition(async () => {
-      await deleteLetter(form.id!);
+      await unwrap(deleteLetter(form.id!));
       router.push("/surat");
     });
   };
@@ -160,8 +163,21 @@ export default function LetterEditor({ letter, brands, company, isNew }: { lette
                 <input className="input" value={form.subject} onChange={(e) => set({ subject: e.target.value })} placeholder="Perihal surat" />
               </div>
               <div className="col-span-2">
-                <label className="label">Kepada</label>
-                <input className="input" value={form.recipient} onChange={(e) => set({ recipient: e.target.value })} placeholder="Nama penerima / instansi" />
+                <ContactPicker
+                  contacts={contacts}
+                  value={contactId}
+                  onChange={(id) => {
+                    setContactId(id);
+                    const c = contacts.find((x) => x.id === id);
+                    if (c) set({ recipient: c.company_name && c.company_name !== c.name ? `${c.name} — ${c.company_name}` : c.name, recipient_address: c.address || form.recipient_address });
+                  }}
+                  defaultType="customer"
+                  noneLabel="— Pilih dari kontak / tambah baru —"
+                  label="Kepada"
+                  hint={contactId ? `Penerima diambil dari kontak. Anda tetap dapat mengubah teks di bawah.` : "Pilih penerima dari daftar kontak, atau tambahkan pelanggan/vendor/mitra baru."}
+                  compact
+                />
+                <input className="input mt-1.5" value={form.recipient} onChange={(e) => set({ recipient: e.target.value })} placeholder="Nama penerima / instansi" />
               </div>
               <div className="col-span-2">
                 <label className="label">Alamat penerima</label>

@@ -15,6 +15,7 @@ import {
 } from "./accounting";
 import { addMonths } from "./dates";
 import type { InvoiceItem } from "./types";
+import { MOMENT_PACKAGES, MOMENT_PRODUCTS } from "./momentPackages";
 
 function iso(d: Date) {
   return d.toISOString().slice(0, 10);
@@ -229,6 +230,20 @@ export function runSeed() {
       run(
         "INSERT INTO packages (brand, name, tier, price, period, description, items, featured, active, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
         p.brand, p.name, p.tier, p.price, p.period, p.desc, JSON.stringify(p.items), p.featured, p.sort
+      );
+    }
+    // ── Paket momen / musiman (termasuk PAKET IKLAN 3 IN 1)
+    for (const m of MOMENT_PACKAGES) {
+      run(
+        "INSERT INTO packages (brand, name, tier, price, period, description, items, featured, active, sort, moment_detail) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)",
+        m.brand, m.name, m.tier, m.price, m.period, m.description, JSON.stringify(m.items), m.sort, JSON.stringify(m.detail)
+      );
+    }
+    // Produk layanan untuk paket iklan 3 in 1
+    for (const mp of MOMENT_PRODUCTS) {
+      run(
+        "INSERT OR IGNORE INTO products (sku, name, category, unit, price, cost, stock, min_stock, taxable, description, active) VALUES (?, ?, 'jasa', ?, ?, 0, 0, 0, 0, ?, 1)",
+        mp.sku, mp.name, mp.unit, mp.price, mp.description
       );
     }
 
@@ -512,7 +527,7 @@ function seedTransactions(
   // ── Proposal penawaran contoh (quote + meta peta slot)
   const slotId = (brand: string, code: string) => get<{ id: number }>("SELECT id FROM ad_slots WHERE brand = ? AND code = ?", brand, code)?.id ?? null;
   const pkgId = (brand: string, name: string) => get<{ id: number }>("SELECT id FROM packages WHERE brand = ? AND name = ?", brand, name)?.id ?? null;
-  const proposals: { brand: string; contact: string; title: string; status: string; periode: string; slotCodes: string[]; pkg: string; items: { description: string; qty: number; unit: string; price: number; discount: number; tax_rate: number }[] }[] = [
+  const proposals: { brand: string; contact: string; title: string; status: string; periode: string; slotCodes: string[]; pkg: string; items: { description: string; qty: number; unit: string; price: number; discount: number; tax_rate: number }[]; catatan?: string }[] = [
     {
       brand: "swara-bestari", contact: "Fadil Labs", title: "Proposal Kerja Sama & Penempatan Iklan — Kampanye Citra Merek", status: "terkirim", periode: "Januari – Maret 2027",
       slotCodes: ["billboard", "halfpage", "native"], pkg: "Candra",
@@ -529,6 +544,14 @@ function seedTransactions(
         { description: "Editorial Middle 1000×400", qty: 2, unit: "bulan", price: 1_000_000, discount: 0, tax_rate: 11 },
       ],
     },
+    {
+      brand: "swara-bestari", contact: "Nur Irwantoro, M.Pd.", title: "Penawaran Paket Iklan Nataru dan Idul Fitri — PAKET IKLAN 3 IN 1", status: "draft", periode: "Desember 2026 – April 2027",
+      slotCodes: ["billboard"], pkg: "PAKET IKLAN 3 IN 1",
+      catatan: "Paket dapat disesuaikan dengan momen lain (Ramadan, HUT RI, festival budaya).",
+      items: [
+        { description: "PAKET IKLAN 3 IN 1 — Nataru & Idul Fitri (all in)", qty: 1, unit: "paket", price: 2_000_000, discount: 0, tax_rate: 0 },
+      ],
+    },
   ];
   for (const pr of proposals) {
     const totals = computeItemTotals(pr.items);
@@ -539,10 +562,10 @@ function seedTransactions(
       periode: pr.periode,
       validity_days: 14,
       payment_terms: "50% di muka, 50% sebelum penayangan berakhir",
-      catatan: "",
       package_ids: [pkgId(pr.brand, pr.pkg)].filter((x): x is number => x !== null),
       slot_ids: slotIds,
       selected_items: pr.items,
+      catatan: pr.catatan || "",
     };
     run(
       `INSERT INTO documents (kind, doc_no, brand, doc_date, due_date, status, contact_id, title, subject, ref_no, items, subtotal, discount_total, tax_total, total, paid, notes, terms, meta, created_at, updated_at)
@@ -552,4 +575,35 @@ function seedTransactions(
       now.toISOString(), now.toISOString()
     );
   }
+}
+
+
+// ─────────────────────────────────────────────────────────────
+//  Katalog paket momen — dijalankan setiap koneksi DB dibuka.
+//  Idempoten: hanya menambah paket momen yang belum ada, sehingga
+//  database lama (sebelum fitur paket momen) ikut terisi otomatis.
+// ─────────────────────────────────────────────────────────────
+export function ensureMomentCatalog() {
+  const seeded = get<{ value: string }>("SELECT value FROM settings WHERE key = 'seeded'");
+  if (seeded?.value !== "1") return; // runSeed akan mengisi semuanya sekaligus
+  let changed = false;
+  for (const m of MOMENT_PACKAGES) {
+    const exists = get<{ id: number }>("SELECT id FROM packages WHERE brand = ? AND name = ?", m.brand, m.name);
+    if (exists) continue;
+    run(
+      "INSERT INTO packages (brand, name, tier, price, period, description, items, featured, active, sort, moment_detail) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)",
+      m.brand, m.name, m.tier, m.price, m.period, m.description, JSON.stringify(m.items), m.sort, JSON.stringify(m.detail)
+    );
+    changed = true;
+  }
+  for (const mp of MOMENT_PRODUCTS) {
+    const exists = get<{ id: number }>("SELECT id FROM products WHERE sku = ?", mp.sku);
+    if (exists) continue;
+    run(
+      "INSERT INTO products (sku, name, category, unit, price, cost, stock, min_stock, taxable, description, active) VALUES (?, ?, 'jasa', ?, ?, 0, 0, 0, 0, ?, 1)",
+      mp.sku, mp.name, mp.unit, mp.price, mp.description
+    );
+    changed = true;
+  }
+  if (changed) settingSet("moment_catalog_version", "1");
 }

@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { Trash2 } from "lucide-react";
+import { unwrap, type ActionResult } from "@/lib/actionResult";
 
 export default function DeleteButton({
   action,
@@ -9,7 +10,7 @@ export default function DeleteButton({
   label,
   small = true,
 }: {
-  action: () => Promise<void>;
+  action: () => Promise<ActionResult<void> | void>;
   confirmText?: string;
   label?: string;
   small?: boolean;
@@ -18,7 +19,11 @@ export default function DeleteButton({
   const onClick = () => {
     if (!window.confirm(confirmText)) return;
     startTransition(async () => {
-      await action();
+      try {
+        await unwrap(action() as Promise<ActionResult<void>>);
+      } catch (e) {
+        window.alert(e instanceof Error ? e.message : "Gagal menghapus data.");
+      }
     });
   };
   return (

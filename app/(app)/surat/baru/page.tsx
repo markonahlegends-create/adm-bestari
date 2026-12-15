@@ -1,6 +1,6 @@
 import PageTop from "@/components/PageTop";
 import LetterEditor from "@/components/LetterEditor";
-import { getBrands, getCompany } from "@/lib/queries";
+import { getBrands, getCompany, listContacts } from "@/lib/queries";
 
 export const metadata = { title: "Buat Surat" };
 export const dynamic = "force-dynamic";
@@ -16,6 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         isNew
         brands={brands}
         company={company}
+        contacts={listContacts()}
         letter={{
           brand: sp.brand === "swara-bestari" ? "swara-bestari" : "bestari-kids",
           letter_date: new Date().toISOString().slice(0, 10),

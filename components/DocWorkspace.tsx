@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,6 +11,7 @@ import {
 import type { Brand, BrandKey, Company, Contact, Product, Account, DocumentRow, InvoiceItem } from "@/lib/types";
 import { formatRp, formatNumber, formatDateShort, docStatusLabel, docStatusClass, terbilang } from "@/lib/format";
 import { addDays } from "@/lib/dates";
+import ContactPicker from "@/components/ContactPicker";
 import { Kop } from "@/components/docs/Kop";
 import { InvoiceSheet, ReceiptSheet, NotaSheet, DeliverySheet } from "@/components/docs/InvoiceSheet";
 import { saveDocument, setDocumentStatus, deleteDocument, addPayment, deletePayment, convertDocument, duplicateDocument } from "@/app/actions/documents";
@@ -122,11 +124,11 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
     const nextStatus = statusOverride ?? status;
     startTransition(async () => {
       try {
-        const out = await saveDocument({
+        const out = await unwrap(saveDocument({
           id: doc.id && doc.id > 0 ? doc.id : undefined,
           kind, brand, contact_id: contactId, doc_date: docDate, due_date: dueDate, status: nextStatus,
           title, ref_no: refNo, items, notes, terms, meta: buildMeta(),
-        });
+        }));
         setStatus(nextStatus);
         setSaved(true);
         setTimeout(() => setSaved(false), 2500);
@@ -142,7 +144,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
     setError("");
     startTransition(async () => {
       try {
-        await setDocumentStatus(doc.id, s);
+        await unwrap(setDocumentStatus(doc.id, s));
         setStatus(s);
         router.refresh();
       } catch (e) {
@@ -154,7 +156,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
   const remove = () => {
     if (!window.confirm("Hapus dokumen ini? Jurnal dan pembayaran terkait akan ikut dihapus.")) return;
     startTransition(async () => {
-      await deleteDocument(doc.id);
+      await unwrap(deleteDocument(doc.id));
       router.push(meta.base);
     });
   };
@@ -162,7 +164,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
   const convert = (target: "invoice" | "receipt" | "delivery" | "nota" | "bill") => {
     startTransition(async () => {
       try {
-        const out = await convertDocument(doc.id, target);
+        const out = await unwrap(convertDocument(doc.id, target));
         router.push(`${target === "invoice" ? "/invoice" : target === "receipt" ? "/kuitansi" : target === "delivery" ? "/surat-jalan" : target === "nota" ? "/nota" : "/pembelian"}/${out.id}`);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Gagal mengonversi dokumen.");
@@ -173,7 +175,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
   const submitPayment = () => {
     startTransition(async () => {
       try {
-        await addPayment({ document_id: doc.id, ...payForm, amount: Number(payForm.amount) || 0 });
+        await unwrap(addPayment({ document_id: doc.id, ...payForm, amount: Number(payForm.amount) || 0 }));
         setPayOpen(false);
         setPayForm({ ...payForm, amount: 0, reference: "", notes: "" });
         router.refresh();
@@ -284,7 +286,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
             )}
             {doc.id > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#1f2a44]/8 pt-3">
-                <button type="button" onClick={() => startTransition(async () => { const out = await duplicateDocument(doc.id); router.push(`${meta.base}/${out.id}`); })} className="btn btn-ghost btn-sm"><Copy className="h-3.5 w-3.5" /> Duplikat</button>
+                <button type="button" onClick={() => startTransition(async () => { const out = await unwrap(duplicateDocument(doc.id)); router.push(`${meta.base}/${out.id}`); })} className="btn btn-ghost btn-sm"><Copy className="h-3.5 w-3.5" /> Duplikat</button>
                 <button type="button" onClick={remove} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> Hapus</button>
               </div>
             )}
@@ -313,13 +315,21 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
                 </div>
               </div>
               <div className="col-span-2">
-                <label className="label">Kepada (Pelanggan / Vendor)</label>
-                <select className="select" value={contactId ?? ""} onChange={(e) => setContactId(e.target.value ? Number(e.target.value) : null)}>
-                  <option value="">— Umum / tanpa kontak —</option>
-                  {contacts.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}{c.company_name && c.company_name !== c.name ? ` — ${c.company_name}` : ""}</option>
-                  ))}
-                </select>
+                <ContactPicker
+                  contacts={contacts}
+                  value={contactId}
+                  onChange={setContactId}
+                  defaultType={kind === "bill" || kind === "po" ? "vendor" : "customer"}
+                  noneLabel="— Umum / tanpa kontak —"
+                  label={kind === "bill" || kind === "po" ? "Kepada (Vendor / Pemasok)" : kind === "receipt" || kind === "nota" || kind === "delivery" ? "Kepada (Pelanggan)" : "Kepada (Pelanggan / Mitra)"}
+                  hint={contact ? `Dokumen ini ditujukan kepada ${contact.name}${contact.company_name && contact.company_name !== contact.name ? ` — ${contact.company_name}` : ""}.` : "Belum ada penerima. Pilih dari daftar atau tambahkan pelanggan/vendor/mitra baru."}
+                />
+                {contact && (
+                  <div className="mt-1.5 rounded-lg bg-[#faf7f0] px-3 py-2 text-[11px] leading-snug text-[#5b6478]">
+                    {[contact.company_name, contact.address, contact.city].filter(Boolean).join(" · ")}
+                    {(contact.email || contact.phone) ? <span className="block">{[contact.email, contact.phone].filter(Boolean).join(" · ")}</span> : null}
+                  </div>
+                )}
               </div>
               <div>
                 <label className="label">Tanggal dokumen</label>
@@ -491,7 +501,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
                       <p className="font-bold text-[#1f2a44]">{formatRp(p.amount)} · {p.method}</p>
                       <p className="text-[#6b7488]">{formatDateShort(p.pay_date)} · akun {p.account_code} {p.reference ? `· ${p.reference}` : ""}</p>
                     </div>
-                    <button type="button" onClick={() => startTransition(async () => { await deletePayment(p.id); router.refresh(); })} className="text-rose-500 hover:text-rose-700" title="Hapus pembayaran">
+                    <button type="button" onClick={() => startTransition(async () => { await unwrap(deletePayment(p.id)); router.refresh(); })} className="text-rose-500 hover:text-rose-700" title="Hapus pembayaran">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>

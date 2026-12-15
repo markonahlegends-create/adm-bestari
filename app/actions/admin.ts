@@ -1,13 +1,16 @@
 "use server";
 
+import { act } from "@/lib/actionResult";
+
 import { revalidatePath } from "next/cache";
 import { run, get, all, hashPassword, logActivity } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
 import { saveBrand, getBrand, setSetting } from "@/lib/queries";
+import { MOMENT_BY_NAME } from "@/lib/momentPackages";
 import type { BrandKey } from "@/lib/types";
 
 // ── Profil perusahaan (CRUD oleh super admin)
-export async function saveCompany(formData: FormData) {
+async function saveCompany_impl(formData: FormData) {
   const session = await requireSession();
   if (session.role !== "super_admin") throw new Error("Hanya Super Admin yang dapat mengubah profil perusahaan.");
   const f = (k: string) => String(formData.get(k) ?? "").trim();
@@ -26,7 +29,7 @@ export async function saveCompany(formData: FormData) {
 }
 
 // ── Profil brand & kop surat
-export async function saveBrandAction(key: BrandKey, formData: FormData) {
+async function saveBrandAction_impl(key: BrandKey, formData: FormData) {
   const session = await requireSession();
   if (session.role !== "super_admin") throw new Error("Hanya Super Admin yang dapat mengubah profil brand.");
   const f = (k: string) => String(formData.get(k) ?? "").trim();
@@ -56,17 +59,25 @@ export async function saveBrandAction(key: BrandKey, formData: FormData) {
 }
 
 // ── Pengguna (super admin)
-export async function saveUser(input: { id?: number; username: string; name: string; email: string; role: string; password?: string; active?: boolean }) {
+async function saveUser_impl(input: { id?: number; username: string; name: string; email: string; role: string; password?: string; active?: boolean }) {
   const session = await requireSession();
   if (session.role !== "super_admin") throw new Error("Hanya Super Admin yang dapat mengelola pengguna.");
   const username = input.username.trim().toLowerCase();
   if (!username) throw new Error("Username wajib diisi.");
   if (input.id) {
+    if (input.id === session.id && !input.active) throw new Error("Tidak dapat menonaktifkan akun sendiri.");
+    const clash = get<{ id: number }>("SELECT id FROM users WHERE username = ? AND id <> ?", username, input.id);
+    if (clash) throw new Error("Username sudah dipakai pengguna lain.");
+    // Jangan menurunkan/menonaktifkan Super Admin terakhir
+    const target = get<{ role: string }>("SELECT role FROM users WHERE id = ?", input.id);
+    if (target?.role === "super_admin" && input.role !== "super_admin") {
+      const admins = get<{ c: number }>("SELECT COUNT(*) AS c FROM users WHERE role = 'super_admin' AND active = 1")?.c ?? 0;
+      if (admins <= 1) throw new Error("Harus ada minimal satu Super Admin aktif.");
+    }
     run("UPDATE users SET username=?, name=?, email=?, role=?, active=? WHERE id=?", username, input.name, input.email, input.role, input.active ? 1 : 0, input.id);
     if (input.password && input.password.length >= 4) {
       run("UPDATE users SET password_hash=? WHERE id=?", hashPassword(input.password), input.id);
     }
-    if (input.id === session.id && !input.active) throw new Error("Tidak dapat menonaktifkan akun sendiri.");
   } else {
     if (!input.password || input.password.length < 4) throw new Error("Kata sandi minimal 4 karakter.");
     if (get<{ id: number }>("SELECT id FROM users WHERE username = ?", username)) throw new Error("Username sudah dipakai.");
@@ -77,7 +88,7 @@ export async function saveUser(input: { id?: number; username: string; name: str
   revalidatePath("/pengaturan/pengguna");
 }
 
-export async function deleteUser(id: number) {
+async function deleteUser_impl(id: number) {
   const session = await requireSession();
   if (session.role !== "super_admin") throw new Error("Hanya Super Admin yang dapat menghapus pengguna.");
   if (id === session.id) throw new Error("Tidak dapat menghapus akun sendiri.");
@@ -90,7 +101,7 @@ export async function deleteUser(id: number) {
 }
 
 // ── Kontak (customer / vendor)
-export async function saveContact(input: { id?: number; name: string; type: string; company_name: string; email: string; phone: string; address: string; city: string; npwp: string; notes: string }) {
+async function saveContact_impl(input: { id?: number; name: string; type: string; company_name: string; email: string; phone: string; address: string; city: string; npwp: string; notes: string }) {
   const session = await requireSession();
   if (!input.name.trim()) throw new Error("Nama kontak wajib diisi.");
   if (input.id) {
@@ -107,7 +118,7 @@ export async function saveContact(input: { id?: number; name: string; type: stri
   revalidatePath("/kontak");
 }
 
-export async function deleteContact(id: number) {
+async function deleteContact_impl(id: number) {
   const session = await requireSession();
   const used = get<{ c: number }>("SELECT COUNT(*) AS c FROM documents WHERE contact_id = ?", id)?.c ?? 0;
   if (used > 0) throw new Error("Kontak memiliki riwayat dokumen sehingga tidak dapat dihapus.");
@@ -117,7 +128,7 @@ export async function deleteContact(id: number) {
 }
 
 // ── Produk & jasa
-export async function saveProduct(input: { id?: number; sku: string; name: string; category: string; unit: string; price: number; cost: number; stock: number; min_stock: number; taxable: boolean; description: string; active: boolean }) {
+async function saveProduct_impl(input: { id?: number; sku: string; name: string; category: string; unit: string; price: number; cost: number; stock: number; min_stock: number; taxable: boolean; description: string; active: boolean }) {
   const session = await requireSession();
   if (!input.name.trim()) throw new Error("Nama produk wajib diisi.");
   if (input.id) {
@@ -131,7 +142,7 @@ export async function saveProduct(input: { id?: number; sku: string; name: strin
   revalidatePath("/produk");
 }
 
-export async function deleteProduct(id: number) {
+async function deleteProduct_impl(id: number) {
   const session = await requireSession();
   run("DELETE FROM products WHERE id = ?", id);
   logActivity(session.username, "hapus produk", String(id));
@@ -139,7 +150,7 @@ export async function deleteProduct(id: number) {
 }
 
 // ── Slot iklan (CRUD)
-export async function saveAdSlot(input: { id?: number; brand: string; code: string; name: string; placement: string; size: string; width: number; height: number; rate: number; unit: string; active: boolean; note: string; sort: number }) {
+async function saveAdSlot_impl(input: { id?: number; brand: string; code: string; name: string; placement: string; size: string; width: number; height: number; rate: number; unit: string; active: boolean; note: string; sort: number }) {
   const session = await requireSession();
   if (input.id) {
     run("UPDATE ad_slots SET brand=?, code=?, name=?, placement=?, size=?, width=?, height=?, rate=?, unit=?, active=?, note=?, sort=? WHERE id=?",
@@ -152,35 +163,57 @@ export async function saveAdSlot(input: { id?: number; brand: string; code: stri
   revalidatePath("/iklan");
 }
 
-export async function deleteAdSlot(id: number) {
+async function deleteAdSlot_impl(id: number) {
   await requireSession();
+  // Bersihkan referensi slot pada deal agar tidak menyisakan id yatim
+  const deals = all<{ id: number; slot_ids: string }>("SELECT id, slot_ids FROM ad_deals WHERE slot_ids LIKE ?", `%${id}%`);
+  for (const d of deals) {
+    let arr: number[] = [];
+    try { arr = JSON.parse(d.slot_ids || "[]"); } catch { arr = []; }
+    const next = arr.filter((x) => Number(x) !== id);
+    if (next.length !== arr.length) run("UPDATE ad_deals SET slot_ids = ? WHERE id = ?", JSON.stringify(next), d.id);
+  }
   run("DELETE FROM ad_slots WHERE id = ?", id);
   revalidatePath("/iklan");
 }
 
 // ── Paket kemitraan
-export async function savePackage(input: { id?: number; brand: string; name: string; tier: string; price: number; period: string; description: string; items: string[]; featured: boolean; active: boolean; sort: number }) {
+async function savePackage_impl(input: { id?: number; brand: string; name: string; tier: string; price: number; period: string; description: string; items: string[]; featured: boolean; active: boolean; sort: number; moment_detail?: string }) {
   const session = await requireSession();
-  const itemsJson = JSON.stringify((input.items || []).filter((x) => x.trim() !== ""));
-  if (input.id) {
-    run("UPDATE packages SET brand=?, name=?, tier=?, price=?, period=?, description=?, items=?, featured=?, active=?, sort=? WHERE id=?",
-      input.brand, input.name, input.tier, Number(input.price) || 0, input.period, input.description, itemsJson, input.featured ? 1 : 0, input.active ? 1 : 0, Number(input.sort) || 0, input.id);
+  if (!String(input.name || "").trim()) throw new Error("Nama paket wajib diisi.");
+  const itemsJson = JSON.stringify((input.items || []).map((x) => String(x).trim()).filter((x) => x !== ""));
+  // Pertahankan (atau isi otomatis) format baku paket momen bila nama/tier-nya paket momen
+  let detail = String(input.moment_detail || "").trim();
+  if (!detail) {
+    const known = MOMENT_BY_NAME[input.name];
+    if (known) detail = JSON.stringify(known);
   } else {
-    run("INSERT INTO packages (brand, name, tier, price, period, description, items, featured, active, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      input.brand, input.name, input.tier, Number(input.price) || 0, input.period, input.description, itemsJson, input.featured ? 1 : 0, input.active ? 1 : 0, Number(input.sort) || 0);
+    try { JSON.parse(detail); } catch { detail = ""; }
+    const known = MOMENT_BY_NAME[input.name];
+    if (!detail && known) detail = JSON.stringify(known);
   }
+  if (input.id) {
+    run("UPDATE packages SET brand=?, name=?, tier=?, price=?, period=?, description=?, items=?, featured=?, active=?, sort=?, moment_detail=? WHERE id=?",
+      input.brand, input.name, input.tier, Number(input.price) || 0, input.period, input.description, itemsJson, input.featured ? 1 : 0, input.active ? 1 : 0, Number(input.sort) || 0, detail, input.id);
+  } else {
+    run("INSERT INTO packages (brand, name, tier, price, period, description, items, featured, active, sort, moment_detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      input.brand, input.name, input.tier, Number(input.price) || 0, input.period, input.description, itemsJson, input.featured ? 1 : 0, input.active ? 1 : 0, Number(input.sort) || 0, detail);
+  }
+  logActivity(session.username, input.id ? "ubah paket" : "tambah paket", input.name);
   revalidatePath("/iklan");
 }
 
-export async function deletePackage(id: number) {
+async function deletePackage_impl(id: number) {
   await requireSession();
+  run("UPDATE ad_deals SET package_id = NULL WHERE package_id = ?", id);
   run("DELETE FROM packages WHERE id = ?", id);
   revalidatePath("/iklan");
 }
 
 // ── Media / ledger
-export async function saveLedger(input: { id?: number; brand: string; name: string; publisher: string; frequency: string; circulation: number; readers: number; audience_note: string; active: boolean }) {
+async function saveLedger_impl(input: { id?: number; brand: string; name: string; publisher: string; frequency: string; circulation: number; readers: number; audience_note: string; active: boolean }) {
   await requireSession();
+  if (!String(input.name || "").trim()) throw new Error("Nama media wajib diisi.");
   if (input.id) {
     run("UPDATE ledgers SET brand=?, name=?, publisher=?, frequency=?, circulation=?, readers=?, audience_note=?, active=? WHERE id=?",
       input.brand, input.name, input.publisher, input.frequency, Number(input.circulation) || 0, Number(input.readers) || 0, input.audience_note, input.active ? 1 : 0, input.id);
@@ -192,7 +225,7 @@ export async function saveLedger(input: { id?: number; brand: string; name: stri
 }
 
 // ── Kerja sama iklan (deal)
-export async function saveAdDeal(input: { id?: number; brand: string; contact_id: number | null; package_id: number | null; slot_ids: number[]; title: string; start_date: string; end_date: string; value: number; status: string; notes: string }) {
+async function saveAdDeal_impl(input: { id?: number; brand: string; contact_id: number | null; package_id: number | null; slot_ids: number[]; title: string; start_date: string; end_date: string; value: number; status: string; notes: string }) {
   const session = await requireSession();
   if (input.id) {
     run("UPDATE ad_deals SET brand=?, contact_id=?, package_id=?, slot_ids=?, title=?, start_date=?, end_date=?, value=?, status=?, notes=? WHERE id=?",
@@ -210,16 +243,120 @@ export async function saveAdDeal(input: { id?: number; brand: string; contact_id
   revalidatePath("/iklan");
 }
 
-export async function deleteAdDeal(id: number) {
+async function deleteAdDeal_impl(id: number) {
   await requireSession();
   run("DELETE FROM ad_deals WHERE id = ?", id);
   revalidatePath("/iklan");
 }
 
 // ── Pengaturan umum pajak default
-export async function saveGeneralSetting(key: string, value: string) {
+async function saveGeneralSetting_impl(key: string, value: string) {
   const session = await requireSession();
   if (session.role !== "super_admin") throw new Error("Hanya Super Admin.");
   setSetting(key, value);
   revalidatePath("/pengaturan/data");
+}
+
+
+// ── Tambah kontak cepat dari dalam dokumen (invoice, penawaran, proposal, surat)
+// Mengembalikan baris kontak baru agar form dokumen dapat langsung memilihnya.
+async function createContactQuick_impl(input: {
+  name: string;
+  type?: string;
+  company_name?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+}) {
+  const session = await requireSession();
+  const name = String(input.name || "").trim();
+  if (!name) throw new Error("Nama kontak wajib diisi.");
+  const type = ["customer", "vendor", "both"].includes(input.type || "") ? (input.type as string) : "customer";
+  const prefix = type === "vendor" ? "VEN" : "CUS";
+  const existing = all<{ code: string }>("SELECT code FROM contacts WHERE code LIKE ?", `${prefix}-%`);
+  const maxUsed = existing.reduce((m, r) => {
+    const n = Number(String(r.code).slice(prefix.length + 1));
+    return Number.isFinite(n) && n > m ? n : m;
+  }, 0);
+  const code = `${prefix}-${String(maxUsed + 1).padStart(3, "0")}`;
+  const r = run(
+    "INSERT INTO contacts (code, name, type, company_name, email, phone, address, city, npwp, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', '', ?)",
+    code, name, type, String(input.company_name || "").trim(), String(input.email || "").trim(), String(input.phone || "").trim(),
+    String(input.address || "").trim(), String(input.city || "").trim(), new Date().toISOString()
+  );
+  logActivity(session.username, "tambah kontak (cepat)", name);
+  revalidatePath("/kontak");
+  const row = get<Record<string, unknown>>("SELECT * FROM contacts WHERE id = ?", r.lastInsertRowid);
+  return { id: r.lastInsertRowid, code, contact: row };
+}
+
+// ── Ekspor aksi terbungkus: hasil selalu {{ ok, data|error }} agar pesan error tampil di UI
+// Form native (bukan fetch klien) — error dilempar ke error boundary Next.js
+export async function saveCompany(formData: FormData): Promise<void> {
+  await act(async () => { await saveCompany_impl(formData); }).then((r) => { if (!r.ok) throw new Error(r.error); });
+}
+
+export async function saveBrandAction(key: BrandKey, formData: FormData): Promise<void> {
+  await act(async () => { await saveBrandAction_impl(key, formData); }).then((r) => { if (!r.ok) throw new Error(r.error); });
+}
+
+export async function saveUser(...args: Parameters<typeof saveUser_impl>) {
+  return act(() => saveUser_impl(...args));
+}
+
+export async function deleteUser(...args: Parameters<typeof deleteUser_impl>) {
+  return act(() => deleteUser_impl(...args));
+}
+
+export async function saveContact(...args: Parameters<typeof saveContact_impl>) {
+  return act(() => saveContact_impl(...args));
+}
+
+export async function deleteContact(...args: Parameters<typeof deleteContact_impl>) {
+  return act(() => deleteContact_impl(...args));
+}
+
+export async function saveProduct(...args: Parameters<typeof saveProduct_impl>) {
+  return act(() => saveProduct_impl(...args));
+}
+
+export async function deleteProduct(...args: Parameters<typeof deleteProduct_impl>) {
+  return act(() => deleteProduct_impl(...args));
+}
+
+export async function saveAdSlot(...args: Parameters<typeof saveAdSlot_impl>) {
+  return act(() => saveAdSlot_impl(...args));
+}
+
+export async function deleteAdSlot(...args: Parameters<typeof deleteAdSlot_impl>) {
+  return act(() => deleteAdSlot_impl(...args));
+}
+
+export async function savePackage(...args: Parameters<typeof savePackage_impl>) {
+  return act(() => savePackage_impl(...args));
+}
+
+export async function deletePackage(...args: Parameters<typeof deletePackage_impl>) {
+  return act(() => deletePackage_impl(...args));
+}
+
+export async function saveLedger(...args: Parameters<typeof saveLedger_impl>) {
+  return act(() => saveLedger_impl(...args));
+}
+
+export async function saveAdDeal(...args: Parameters<typeof saveAdDeal_impl>) {
+  return act(() => saveAdDeal_impl(...args));
+}
+
+export async function deleteAdDeal(...args: Parameters<typeof deleteAdDeal_impl>) {
+  return act(() => deleteAdDeal_impl(...args));
+}
+
+export async function saveGeneralSetting(...args: Parameters<typeof saveGeneralSetting_impl>) {
+  return act(() => saveGeneralSetting_impl(...args));
+}
+
+export async function createContactQuick(...args: Parameters<typeof createContactQuick_impl>) {
+  return act(() => createContactQuick_impl(...args));
 }

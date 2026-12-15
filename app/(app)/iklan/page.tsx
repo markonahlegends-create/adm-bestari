@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const sp = await searchParams;
-  const tab = (["slot", "paket", "deal", "media"].includes(sp.tab || "") ? sp.tab : "slot") as "slot" | "paket" | "deal" | "media";
+  const tab = (["slot", "paket", "momen", "deal", "media"].includes(sp.tab || "") ? sp.tab : "slot") as "slot" | "paket" | "momen" | "deal" | "media";
   const slots = all<AdSlotRow>("SELECT * FROM ad_slots ORDER BY brand, sort, id");
   const packages = all<PackageRow>("SELECT * FROM packages ORDER BY brand, sort, id");
   const deals = all<AdDealRow>("SELECT d.*, COALESCE(c.name, '') AS contact_name FROM ad_deals d LEFT JOIN contacts c ON c.id = d.contact_id ORDER BY d.start_date DESC, d.id DESC");

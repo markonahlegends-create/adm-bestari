@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import PageTop from "@/components/PageTop";
 import LetterEditor from "@/components/LetterEditor";
 import { get } from "@/lib/db";
-import { getBrands, getCompany } from "@/lib/queries";
+import { getBrands, getCompany, listContacts } from "@/lib/queries";
 
 export const metadata = { title: "Detail Surat" };
 export const dynamic = "force-dynamic";
@@ -23,6 +23,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <LetterEditor
         brands={brands}
         company={company}
+        contacts={listContacts()}
         letter={{
           id: row.id,
           letter_no: row.letter_no,

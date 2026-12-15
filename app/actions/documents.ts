@@ -1,5 +1,7 @@
 "use server";
 
+import { act } from "@/lib/actionResult";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { run, get, all, tx } from "@/lib/db";
@@ -129,19 +131,31 @@ function reverseStock(docId: number, itemsJson: string) {
   }
 }
 
-export async function saveDocument(input: DocInput): Promise<{ id: number; doc_no: string }> {
+const VALID_KINDS = ["invoice", "quote", "receipt", "nota", "delivery", "po", "bill"];
+
+async function saveDocument_impl(input: DocInput): Promise<{ id: number; doc_no: string }> {
   const session = await requireSession();
+  if (!VALID_KINDS.includes(input.kind)) throw new Error("Jenis dokumen tidak dikenal.");
+  if (!input.doc_date) throw new Error("Tanggal dokumen wajib diisi.");
+  if (input.contact_id) {
+    const c = get<{ id: number }>("SELECT id FROM contacts WHERE id = ?", input.contact_id);
+    if (!c) throw new Error("Kontak yang dipilih tidak ditemukan. Pilih ulang atau tambahkan kontak baru.");
+  }
   const items = cleanItems(input.items);
   const totals = computeItemTotals(items);
   const now = new Date().toISOString();
   const due = input.due_date || input.doc_date;
   let id = input.id ?? 0;
   let docNo = "";
+  let effectiveStatus = input.status || "draft";
 
   if (id) {
     const existing = getDocRow(id);
     if (!existing) throw new Error("Dokumen tidak ditemukan.");
     docNo = existing.doc_no;
+    // Status mengikuti data tersimpan (tombol status punya aksinya sendiri) agar tidak menimpa
+    // status yang baru saja diubah dari panel status.
+    effectiveStatus = existing.status;
     const oldMeta = (() => { try { return JSON.parse(existing.meta || "{}"); } catch { return {}; } })();
     // Kembalikan stok bila sebelumnya sudah diterapkan, agar bisa dihitung ulang
     if (existing.kind === "invoice" && oldMeta.stock_applied) {
@@ -162,7 +176,7 @@ export async function saveDocument(input: DocInput): Promise<{ id: number; doc_n
     const res = run(
       `INSERT INTO documents (kind, doc_no, brand, doc_date, due_date, status, contact_id, title, subject, ref_no, items, subtotal, discount_total, tax_total, total, paid, notes, terms, meta, source_id, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
-      input.kind, docNo, input.brand, input.doc_date, due, input.status || "draft", input.contact_id,
+      input.kind, docNo, input.brand, input.doc_date, due, effectiveStatus, input.contact_id,
       input.title, input.title, input.ref_no, JSON.stringify(items),
       totals.subtotal, totals.discount_total, totals.tax_total, totals.total,
       input.notes, input.terms, JSON.stringify(meta), input.source_id ?? (input.meta?.source_id as number) ?? null, now, now
@@ -170,18 +184,18 @@ export async function saveDocument(input: DocInput): Promise<{ id: number; doc_n
     id = res.lastInsertRowid;
   }
 
-  applyDocumentEffects(id, input.kind, input.status || "draft");
+  applyDocumentEffects(id, input.kind, effectiveStatus);
   log(session, input.id ? `ubah ${input.kind}` : `buat ${input.kind}`, docNo);
   revalidatePath("/dashboard");
   return { id, doc_no: docNo };
 }
 
-export async function saveDocumentAndRedirect(input: DocInput, redirectBase: string) {
-  const out = await saveDocument(input);
+async function saveDocumentAndRedirect_impl(input: DocInput, redirectBase: string) {
+  const out = await saveDocument_impl(input);
   redirect(`${redirectBase}/${out.id}`);
 }
 
-export async function createEmptyDocument(kind: string, base: string) {
+async function createEmptyDocument_impl(kind: string, base: string) {
   await requireSession();
   const today = new Date().toISOString().slice(0, 10);
   const docNo = generateDocNo(kind, today);
@@ -194,17 +208,27 @@ export async function createEmptyDocument(kind: string, base: string) {
   redirect(`${base}/${res.lastInsertRowid}`);
 }
 
-export async function setDocumentStatus(id: number, status: string) {
+async function setDocumentStatus_impl(id: number, status: string) {
   const session = await requireSession();
   const doc = getDocRow(id);
   if (!doc) throw new Error("Dokumen tidak ditemukan.");
+  const allowed: Record<string, string[]> = {
+    invoice: ["draft", "terkirim", "sebagian", "lunas", "jatuh_tempo", "batal"],
+    bill: ["draft", "terkirim", "sebagian", "lunas", "jatuh_tempo", "batal"],
+    quote: ["draft", "terkirim", "disetujui", "ditolak", "batal"],
+    po: ["draft", "dikirim", "diterima", "batal"],
+    receipt: ["terkirim", "batal"],
+    nota: ["terkirim", "lunas", "batal"],
+    delivery: ["dikirim", "diterima", "batal"],
+  };
+  if (!(allowed[doc.kind] || []).includes(status)) throw new Error(`Status "${status}" tidak berlaku untuk dokumen jenis ini.`);
   run("UPDATE documents SET status = ?, updated_at = ? WHERE id = ?", status, new Date().toISOString(), id);
   applyDocumentEffects(id, doc.kind, status);
   log(session, "ubah status", `${doc.doc_no} → ${status}`);
   revalidatePath("/dashboard");
 }
 
-export async function deleteDocument(id: number) {
+async function deleteDocument_impl(id: number) {
   const session = await requireSession();
   const doc = getDocRow(id);
   if (!doc) return;
@@ -224,7 +248,7 @@ export async function deleteDocument(id: number) {
 }
 
 // ── Pembayaran invoice / bill
-export async function addPayment(input: {
+async function addPayment_impl(input: {
   document_id: number;
   pay_date: string;
   amount: number;
@@ -236,8 +260,15 @@ export async function addPayment(input: {
   const session = await requireSession();
   const doc = getDocRow(input.document_id);
   if (!doc) throw new Error("Dokumen tidak ditemukan.");
+  if (doc.kind !== "invoice" && doc.kind !== "bill") throw new Error("Pembayaran hanya berlaku untuk invoice atau faktur pembelian.");
+  if (doc.status === "batal") throw new Error("Dokumen sudah dibatalkan sehingga tidak dapat menerima pembayaran.");
   const amount = Number(input.amount) || 0;
   if (amount <= 0) throw new Error("Jumlah pembayaran harus lebih dari nol.");
+  if (!input.pay_date) throw new Error("Tanggal pembayaran wajib diisi.");
+  const outstanding = Number(doc.total) - Number(doc.paid);
+  if (amount > outstanding + 0.5) throw new Error(`Jumlah pembayaran melebihi sisa tagihan (${outstanding.toLocaleString("id-ID")}).`);
+  const payAcct = get<{ id: number }>("SELECT id FROM accounts WHERE code = ?", input.account_code || "");
+  if (!payAcct) throw new Error("Akun kas/bank pembayaran tidak ditemukan.");
   const paymentId = tx(() => {
     const r = run(
       "INSERT INTO payments (document_id, brand, pay_date, amount, method, account_code, reference, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -256,7 +287,7 @@ export async function addPayment(input: {
   return { paymentId };
 }
 
-export async function deletePayment(paymentId: number) {
+async function deletePayment_impl(paymentId: number) {
   await requireSession();
   const p = get<{ document_id: number; amount: number }>("SELECT document_id, amount FROM payments WHERE id = ?", paymentId);
   if (!p) return;
@@ -268,13 +299,21 @@ export async function deletePayment(paymentId: number) {
 }
 
 // ── Konversi dokumen (quote → invoice, invoice → receipt/delivery/nota, po → bill)
-export async function convertDocument(sourceId: number, targetKind: "invoice" | "receipt" | "delivery" | "nota" | "bill"): Promise<{ id: number }> {
+async function convertDocument_impl(sourceId: number, targetKind: "invoice" | "receipt" | "delivery" | "nota" | "bill"): Promise<{ id: number }> {
   const session = await requireSession();
   const src = get<{
     id: number; kind: string; doc_no: string; brand: string; doc_date: string; due_date: string; contact_id: number | null;
     title: string; items: string; subtotal: number; discount_total: number; tax_total: number; total: number; notes: string; terms: string; meta: string;
   }>("SELECT * FROM documents WHERE id = ?", sourceId);
   if (!src) throw new Error("Dokumen sumber tidak ditemukan.");
+  const allowedConv: Record<string, string[]> = {
+    quote: ["invoice"],
+    invoice: ["receipt", "delivery", "nota"],
+    po: ["bill"],
+  };
+  if (!(allowedConv[src.kind] || []).includes(targetKind)) {
+    throw new Error("Konversi dokumen ini tidak diizinkan.");
+  }
   const today = new Date().toISOString().slice(0, 10);
   const items = JSON.parse(src.items || "[]");
   let meta: Record<string, unknown> = {};
@@ -326,8 +365,8 @@ export async function convertDocument(sourceId: number, targetKind: "invoice" | 
   return { id: res };
 }
 
-export async function duplicateDocument(sourceId: number): Promise<{ id: number }> {
-  await requireSession();
+async function duplicateDocument_impl(sourceId: number): Promise<{ id: number }> {
+  const session = await requireSession();
   const src = get<{ kind: string; brand: string; contact_id: number | null; title: string; items: string; notes: string; terms: string }>(
     "SELECT kind, brand, contact_id, title, items, notes, terms FROM documents WHERE id = ?",
     sourceId
@@ -337,12 +376,52 @@ export async function duplicateDocument(sourceId: number): Promise<{ id: number 
   const items = JSON.parse(src.items || "[]");
   const totals = computeItemTotals(items);
   const docNo = generateDocNo(src.kind, today);
+  const status = src.kind === "receipt" || src.kind === "nota" ? "terkirim" : src.kind === "delivery" ? "dikirim" : "draft";
   const r = run(
     `INSERT INTO documents (kind, doc_no, brand, doc_date, due_date, status, contact_id, title, subject, ref_no, items, subtotal, discount_total, tax_total, total, paid, notes, terms, meta, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 'draft', ?, ?, ?, '', ?, ?, ?, ?, ?, 0, ?, ?, '{}', ?, ?)`,
-    src.kind, docNo, src.brand, today, today, src.contact_id, src.title, src.title, JSON.stringify(items),
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 0, ?, ?, '{}', ?, ?)`,
+    src.kind, docNo, src.brand, today, today, status, src.contact_id, src.title, src.title, JSON.stringify(items),
     totals.subtotal, totals.discount_total, totals.tax_total, totals.total, src.notes, src.terms,
     new Date().toISOString(), new Date().toISOString()
   );
+  log(session, "duplikat dokumen", `${src.kind} ${docNo}`);
+  revalidatePath("/dashboard");
   return { id: r.lastInsertRowid };
+}
+
+// ── Ekspor aksi terbungkus: hasil selalu {{ ok, data|error }} agar pesan error tampil di UI
+export async function saveDocument(...args: Parameters<typeof saveDocument_impl>) {
+  return act(() => saveDocument_impl(...args));
+}
+
+export async function saveDocumentAndRedirect(...args: Parameters<typeof saveDocumentAndRedirect_impl>) {
+  return act(() => saveDocumentAndRedirect_impl(...args));
+}
+
+export async function createEmptyDocument(...args: Parameters<typeof createEmptyDocument_impl>) {
+  return act(() => createEmptyDocument_impl(...args));
+}
+
+export async function setDocumentStatus(...args: Parameters<typeof setDocumentStatus_impl>) {
+  return act(() => setDocumentStatus_impl(...args));
+}
+
+export async function deleteDocument(...args: Parameters<typeof deleteDocument_impl>) {
+  return act(() => deleteDocument_impl(...args));
+}
+
+export async function addPayment(...args: Parameters<typeof addPayment_impl>) {
+  return act(() => addPayment_impl(...args));
+}
+
+export async function deletePayment(...args: Parameters<typeof deletePayment_impl>) {
+  return act(() => deletePayment_impl(...args));
+}
+
+export async function convertDocument(...args: Parameters<typeof convertDocument_impl>) {
+  return act(() => convertDocument_impl(...args));
+}
+
+export async function duplicateDocument(...args: Parameters<typeof duplicateDocument_impl>) {
+  return act(() => duplicateDocument_impl(...args));
 }

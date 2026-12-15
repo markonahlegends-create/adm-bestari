@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft, Save, TrendingUp, TrendingDown } from "lucide-react";
 import type { Account, Contact, TransactionRow } from "@/lib/types";
 import { formatRp } from "@/lib/format";
 import { saveTransaction } from "@/app/actions/finance";
+import ContactPicker from "@/components/ContactPicker";
 
 export default function TransactionForm({
   trx,
@@ -45,7 +47,7 @@ export default function TransactionForm({
     setError("");
     startTransition(async () => {
       try {
-        await saveTransaction({
+        await unwrap(saveTransaction({
           id: trx.id,
           kind,
           trx_date: form.trx_date,
@@ -57,7 +59,7 @@ export default function TransactionForm({
           payment_method: form.payment_method,
           reference: form.reference,
           description: form.description,
-        });
+        }));
         router.push("/keuangan/transaksi");
       } catch (e2) {
         setError(e2 instanceof Error ? e2.message : "Gagal menyimpan transaksi.");
@@ -115,11 +117,15 @@ export default function TransactionForm({
               </select>
             </div>
             <div>
-              <label className="label">Kontak (opsional)</label>
-              <select className="select" value={form.contact_id} onChange={(e) => set({ contact_id: e.target.value ? Number(e.target.value) : "" })}>
-                <option value="">— Tanpa kontak —</option>
-                {contacts.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
-              </select>
+              <ContactPicker
+                label="Kontak (opsional)"
+                hint="Kontak baru bisa dibuat langsung di sini tanpa meninggalkan form transaksi."
+                contacts={contacts}
+                value={form.contact_id === "" ? null : Number(form.contact_id)}
+                onChange={(id) => set({ contact_id: id ?? "" })}
+                defaultType={kind === "income" ? "customer" : "vendor"}
+                noneLabel="— Tanpa kontak —"
+              />
             </div>
             <div>
               <label className="label">Metode pembayaran</label>

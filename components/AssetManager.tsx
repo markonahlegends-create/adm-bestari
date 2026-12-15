@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, X, Save, CalendarClock } from "lucide-react";
 import { saveAsset, deleteAsset, runDepreciation } from "@/app/actions/finance";
@@ -25,7 +26,7 @@ export default function AssetManager({ assets, accounts }: { assets: AssetRow[];
     setError("");
     startTransition(async () => {
       try {
-        await saveAsset({
+        await unwrap(saveAsset({
           id: modal.id,
           name: modal.name || "",
           category: modal.category || "Peralatan Kantor",
@@ -35,7 +36,7 @@ export default function AssetManager({ assets, accounts }: { assets: AssetRow[];
           life_months: Number(modal.life_months) || 48,
           account_code: modal.account_code || "12100",
           notes: modal.notes || "",
-        });
+        }));
         setModal(null);
         router.refresh();
       } catch (e2) {
@@ -48,7 +49,7 @@ export default function AssetManager({ assets, accounts }: { assets: AssetRow[];
     setError("");
     startTransition(async () => {
       try {
-        await runDepreciation(id, months[id] || 1);
+        await unwrap(runDepreciation(id, months[id] || 1));
         router.refresh();
       } catch (e2) {
         setError(e2 instanceof Error ? e2.message : "Gagal menjalankan penyusutan.");
@@ -105,7 +106,7 @@ export default function AssetManager({ assets, accounts }: { assets: AssetRow[];
                 <td>
                   <div className="flex justify-end gap-0.5">
                     <button type="button" onClick={() => setModal(a)} className="btn btn-ghost btn-sm">Ubah</button>
-                    <button type="button" onClick={() => { if (window.confirm(`Hapus aset ${a.name}?`)) startTransition(async () => { await deleteAsset(a.id); router.refresh(); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={() => { if (window.confirm(`Hapus aset ${a.name}?`)) startTransition(async () => { await unwrap(deleteAsset(a.id)); router.refresh(); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
                   </div>
                 </td>
               </tr>

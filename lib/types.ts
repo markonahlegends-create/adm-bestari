@@ -240,6 +240,8 @@ export interface PackageRow {
   featured: number;
   active: number;
   sort: number;
+  /** JSON MomentDetail (format baku paket momen A–D), kosong bila paket biasa */
+  moment_detail?: string;
 }
 
 export interface AdDealRow {

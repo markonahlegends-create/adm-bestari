@@ -1,5 +1,7 @@
 "use server";
 
+import { act } from "@/lib/actionResult";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { run, get, all, tx } from "@/lib/db";
@@ -9,8 +11,14 @@ import { computeItemTotals } from "@/lib/accounting";
 import { addDays } from "@/lib/dates";
 import type { InvoiceItem } from "@/lib/types";
 
+const BRANDS = ["bestari-kids", "swara-bestari"];
+const LETTER_TYPE_KEYS = ["surat_resmi", "undangan", "penawaran", "pemberitahuan", "permohonan", "keterangan", "tugas", "balasan"];
+function assertBrand(brand: string) {
+  if (!BRANDS.includes(brand)) throw new Error("Kop / brand tidak dikenal.");
+}
+
 // ── Surat-menyurat
-export async function saveLetter(input: {
+async function saveLetter_impl(input: {
   id?: number;
   brand: string;
   letter_date: string;
@@ -25,6 +33,12 @@ export async function saveLetter(input: {
   signer_title?: string;
 }) {
   const session = await requireSession();
+  assertBrand(input.brand);
+  if (!input.letter_date) throw new Error("Tanggal surat wajib diisi.");
+  if (!String(input.subject || "").trim()) throw new Error("Perihal surat wajib diisi.");
+  if (!String(input.recipient || "").trim()) throw new Error("Penerima surat (Kepada) wajib diisi.");
+  if (!String(input.body || "").trim()) throw new Error("Isi surat wajib diisi.");
+  if (!LETTER_TYPE_KEYS.includes(input.type)) throw new Error("Jenis surat tidak dikenal.");
   const year = (input.letter_date || new Date().toISOString()).slice(0, 4);
   const now = new Date().toISOString();
   const meta = JSON.stringify({
@@ -35,6 +49,8 @@ export async function saveLetter(input: {
   });
   let id = input.id ?? 0;
   if (id) {
+    const existing = get<{ id: number }>("SELECT id FROM letters WHERE id = ?", id);
+    if (!existing) throw new Error("Surat tidak ditemukan.");
     run(
       "UPDATE letters SET brand=?, letter_date=?, type=?, recipient=?, recipient_address=?, subject=?, body=?, meta=?, updated_at=? WHERE id=?",
       input.brand, input.letter_date, input.type, input.recipient, input.recipient_address, input.subject, input.body, meta, now, id
@@ -62,20 +78,22 @@ export async function saveLetter(input: {
   return { id };
 }
 
-export async function saveLetterAndRedirect(input: Parameters<typeof saveLetter>[0]) {
-  const out = await saveLetter(input);
+async function saveLetterAndRedirect_impl(input: Parameters<typeof saveLetter>[0]) {
+  const out = await saveLetter_impl(input);
   redirect(`/surat/${out.id}`);
 }
 
-export async function deleteLetter(id: number) {
+async function deleteLetter_impl(id: number) {
   const session = await requireSession();
+  const row = get<{ id: number }>("SELECT id FROM letters WHERE id = ?", id);
+  if (!row) throw new Error("Surat tidak ditemukan.");
   run("DELETE FROM letters WHERE id = ?", id);
   log(session, "hapus surat", String(id));
   revalidatePath("/surat");
 }
 
 // ── Proposal penawaran
-export async function saveProposal(input: {
+async function saveProposal_impl(input: {
   id?: number;
   brand: string;
   doc_date: string;
@@ -91,8 +109,24 @@ export async function saveProposal(input: {
   meta?: Record<string, unknown>;
 }) {
   const session = await requireSession();
+  assertBrand(input.brand);
+  if (!input.doc_date) throw new Error("Tanggal proposal wajib diisi.");
+  if (!String(input.title || "").trim()) throw new Error("Judul proposal wajib diisi.");
+  if (input.contact_id) {
+    const c = get<{ id: number }>("SELECT id FROM contacts WHERE id = ?", input.contact_id);
+    if (!c) throw new Error("Kontak yang dituju tidak ditemukan. Pilih ulang atau tambahkan kontak baru.");
+  }
   const now = new Date().toISOString();
-  const items = (input.items || []).filter((it) => (it.description || "").trim() !== "");
+  const items = (input.items || []).filter((it) => (it.description || "").trim() !== "").map((it) => ({
+    description: String(it.description || "").trim(),
+    qty: Number(it.qty) || 0,
+    unit: String(it.unit || "paket"),
+    price: Number(it.price) || 0,
+    discount: Number(it.discount) || 0,
+    tax_rate: Number(it.tax_rate) || 0,
+    product_id: it.product_id ? Number(it.product_id) : null,
+    account_code: it.account_code || "41200",
+  }));
   const totals = computeItemTotals(items);
   const metaObj = {
     type: "penawaran",
@@ -108,8 +142,8 @@ export async function saveProposal(input: {
   let id = input.id ?? 0;
   let docNo = "";
   if (id) {
-    const existing = get<{ doc_no: string; meta: string }>("SELECT doc_no, meta FROM documents WHERE id = ?", id);
-    if (!existing) throw new Error("Proposal tidak ditemukan.");
+    const existing = get<{ doc_no: string; meta: string; kind: string }>("SELECT doc_no, meta, kind FROM documents WHERE id = ?", id);
+    if (!existing || existing.kind !== "quote") throw new Error("Proposal tidak ditemukan.");
     docNo = existing.doc_no;
     run(`UPDATE documents SET brand=?, doc_date=?, due_date=?, contact_id=?, title=?, subject=?, items=?, subtotal=?, discount_total=?, tax_total=?, total=?, notes=?, meta=?, updated_at=? WHERE id=?`,
       input.brand, input.doc_date, addDays(input.doc_date, Number(input.validity_days) || 14), input.contact_id, input.title, input.title, JSON.stringify(items),
@@ -129,18 +163,22 @@ export async function saveProposal(input: {
   return { id, doc_no: docNo };
 }
 
-export async function saveProposalAndRedirect(input: Parameters<typeof saveProposal>[0]) {
-  const out = await saveProposal(input);
+async function saveProposalAndRedirect_impl(input: Parameters<typeof saveProposal>[0]) {
+  const out = await saveProposal_impl(input);
   redirect(`/proposal/${out.id}`);
 }
 
-export async function setProposalStatus(id: number, status: string) {
-  await requireSession();
+async function setProposalStatus_impl(id: number, status: string) {
+  const session = await requireSession();
+  if (!["draft", "terkirim", "disetujui", "ditolak", "batal"].includes(status)) throw new Error("Status proposal tidak dikenal.");
+  const row = get<{ doc_no: string }>("SELECT doc_no FROM documents WHERE id = ? AND kind = 'quote'", id);
+  if (!row) throw new Error("Proposal tidak ditemukan.");
   run("UPDATE documents SET status = ?, updated_at = ? WHERE id = ?", status, new Date().toISOString(), id);
+  log(session, "ubah status proposal", `${row.doc_no} → ${status}`);
   revalidatePath("/proposal");
 }
 
-export async function deleteProposal(id: number) {
+async function deleteProposal_impl(id: number) {
   const session = await requireSession();
   const d = get<{ doc_no: string }>("SELECT doc_no FROM documents WHERE id = ? AND kind = 'quote'", id);
   run("DELETE FROM documents WHERE id = ? AND kind = 'quote'", id);
@@ -149,7 +187,7 @@ export async function deleteProposal(id: number) {
 }
 
 // Konversi proposal → invoice
-export async function proposalToInvoice(id: number): Promise<{ invoiceId: number }> {
+async function proposalToInvoice_impl(id: number): Promise<{ invoiceId: number }> {
   const session = await requireSession();
   const src = get<{ id: number; doc_no: string; brand: string; contact_id: number | null; title: string; items: string; total: number; meta: string; doc_date: string }>(
     "SELECT * FROM documents WHERE id = ? AND kind = 'quote'",
@@ -158,6 +196,7 @@ export async function proposalToInvoice(id: number): Promise<{ invoiceId: number
   if (!src) throw new Error("Proposal tidak ditemukan.");
   const today = new Date().toISOString().slice(0, 10);
   const items = JSON.parse(src.items || "[]");
+  if (!Array.isArray(items) || items.length === 0) throw new Error("Proposal belum memiliki rincian item. Tambahkan item penawaran terlebih dahulu.");
   const totals = computeItemTotals(items);
   const docNo = generateDocNo("invoice", today);
   const res = tx(() => {
@@ -176,8 +215,8 @@ export async function proposalToInvoice(id: number): Promise<{ invoiceId: number
   return { invoiceId: res };
 }
 
-export async function proposalToInvoiceAndRedirect(id: number) {
-  const out = await proposalToInvoice(id);
+async function proposalToInvoiceAndRedirect_impl(id: number) {
+  const out = await proposalToInvoice_impl(id);
   redirect(`/invoice/${out.invoiceId}`);
 }
 
@@ -190,4 +229,41 @@ export async function searchAll(q: string) {
   const letters = all<{ id: number; letter_no: string; subject: string }>("SELECT id, letter_no, subject FROM letters WHERE lower(letter_no) LIKE ? OR lower(subject) LIKE ? OR lower(recipient) LIKE ? LIMIT 6", like, like, like);
   const products = all<{ id: number; name: string; sku: string }>("SELECT id, name, sku FROM products WHERE lower(name) LIKE ? OR lower(sku) LIKE ? LIMIT 6", like, like);
   return { invoices, contacts, letters, products };
+}
+
+// ── Ekspor aksi terbungkus: hasil selalu {{ ok, data|error }} agar pesan error tampil di UI
+export async function saveLetter(...args: Parameters<typeof saveLetter_impl>) {
+  return act(() => saveLetter_impl(...args));
+}
+
+export async function saveLetterAndRedirect(...args: Parameters<typeof saveLetterAndRedirect_impl>) {
+  return act(() => saveLetterAndRedirect_impl(...args));
+}
+
+export async function deleteLetter(...args: Parameters<typeof deleteLetter_impl>) {
+  return act(() => deleteLetter_impl(...args));
+}
+
+export async function saveProposal(...args: Parameters<typeof saveProposal_impl>) {
+  return act(() => saveProposal_impl(...args));
+}
+
+export async function saveProposalAndRedirect(...args: Parameters<typeof saveProposalAndRedirect_impl>) {
+  return act(() => saveProposalAndRedirect_impl(...args));
+}
+
+export async function setProposalStatus(...args: Parameters<typeof setProposalStatus_impl>) {
+  return act(() => setProposalStatus_impl(...args));
+}
+
+export async function deleteProposal(...args: Parameters<typeof deleteProposal_impl>) {
+  return act(() => deleteProposal_impl(...args));
+}
+
+export async function proposalToInvoice(...args: Parameters<typeof proposalToInvoice_impl>) {
+  return act(() => proposalToInvoice_impl(...args));
+}
+
+export async function proposalToInvoiceAndRedirect(...args: Parameters<typeof proposalToInvoiceAndRedirect_impl>) {
+  return act(() => proposalToInvoiceAndRedirect_impl(...args));
 }

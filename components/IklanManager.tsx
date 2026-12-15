@@ -1,18 +1,22 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import { useRouter } from "next/navigation";
-import { Plus, Pencil, Trash2, X, Save, LayoutTemplate, Package as PackageIcon, Handshake, Newspaper } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Save, LayoutTemplate, Package as PackageIcon, Handshake, Newspaper, Sparkles } from "lucide-react";
 import type { AdSlotRow, PackageRow, AdDealRow, LedgerRow, Contact } from "@/lib/types";
 import { formatRp, formatDateShort } from "@/lib/format";
 import { brandLabel } from "@/lib/brands";
 import { saveAdSlot, deleteAdSlot, savePackage, deletePackage, saveLedger, saveAdDeal, deleteAdDeal } from "@/app/actions/admin";
+import { isMomentPackage, type MomentDetail } from "@/lib/momentPackages";
+import ContactPicker from "@/components/ContactPicker";
 
-type Tab = "slot" | "paket" | "deal" | "media";
+type Tab = "slot" | "paket" | "momen" | "deal" | "media";
 
 const TABS: { key: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { key: "slot", label: "Slot Iklan", icon: LayoutTemplate },
   { key: "paket", label: "Paket Kemitraan", icon: PackageIcon },
+  { key: "momen", label: "Paket Momen", icon: Sparkles },
   { key: "deal", label: "Kerja Sama (Deal)", icon: Handshake },
   { key: "media", label: "Media & Sirkulasi", icon: Newspaper },
 ];
@@ -47,9 +51,21 @@ export default function IklanManager({
   const [error, setError] = useState("");
 
   const [slotModal, setSlotModal] = useState<Partial<AdSlotRow> | null>(null);
-  const [pkgModal, setPkgModal] = useState<(Partial<PackageRow> & { itemsText?: string }) | null>(null);
+  const [pkgModal, setPkgModal] = useState<(Partial<PackageRow> & { itemsText?: string; detail?: MomentDetail }) | null>(null);
   const [dealModal, setDealModal] = useState<(Partial<AdDealRow> & { slotArr?: number[] }) | null>(null);
   const [ledgerModal, setLedgerModal] = useState<Partial<LedgerRow> | null>(null);
+
+  const momenDetailOrUndef = (p: PackageRow): MomentDetail | undefined => {
+    if (!isMomentPackage(p)) return undefined;
+    return { heading: p.name, subheading: "", jenis: [""], durasi: [""], harga: formatRp(p.price), bonus: [""] };
+  };
+  const parseDetail = (p: PackageRow): MomentDetail | null => {
+    if (typeof p.moment_detail === "string" && p.moment_detail) {
+      try { return JSON.parse(p.moment_detail) as MomentDetail; } catch { return null; }
+    }
+    return null;
+  };
+  const momentPkgsOf = (b: string) => packages.filter((p) => p.brand === b && (isMomentPackage(p) || Boolean(p.moment_detail))).sort((a, b2) => a.sort - b2.sort || a.id - b2.id);
 
   const run = (fn: () => Promise<void>) => {
     setError("");
@@ -118,7 +134,7 @@ export default function IklanManager({
                     <td>
                       <div className="flex justify-end gap-0.5">
                         <button type="button" onClick={() => setSlotModal(s)} className="btn btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" /></button>
-                        <button type="button" onClick={() => { if (window.confirm(`Hapus slot ${s.name}?`)) run(async () => { await deleteAdSlot(s.id); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                        <button type="button" onClick={() => { if (window.confirm(`Hapus slot ${s.name}?`)) run(async () => { await unwrap(deleteAdSlot(s.id)); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     </td>
                   </tr>
@@ -147,21 +163,68 @@ export default function IklanManager({
                 <div key={p.id} className="relative flex flex-col rounded-2xl border-2 border-[#1f2a44]/10 bg-white p-4">
                   {p.featured ? <span className="absolute -top-2 right-3 rounded-full bg-[#e3a72f] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1f2a44]">★ Unggulan</span> : null}
                   <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#a63d28]">{p.tier}</p>
-                  <p className="mt-1 text-lg font-extrabold text-[#1f2a44]">{p.name}</p>
+                  <p className="mt-1 text-lg font-extrabold text-[#1f2a44]">{isMomentPackage(p) ? <span className="mr-1 rounded bg-[#a63d28]/10 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#a63d28]">Momen</span> : null}{p.name}</p>
                   <p className="mt-0.5 text-xl font-extrabold text-[#a63d28]">{formatRp(p.price)} <span className="text-xs font-medium text-[#6b7488]">{p.period}</span></p>
                   <p className="mt-1 text-xs italic text-[#6b7488]">{p.description}</p>
                   <ul className="mt-2 flex-1 space-y-0.5 text-xs text-[#3d3830]">
                     {items.map((it) => (<li key={it}>✦ {it}</li>))}
                   </ul>
                   <div className="mt-3 flex items-center gap-1.5">
-                    <button type="button" onClick={() => setPkgModal({ ...p, itemsText: items.join("\n") })} className="btn btn-outline btn-sm"><Pencil className="h-3.5 w-3.5" /> Ubah</button>
-                    <button type="button" onClick={() => { if (window.confirm(`Hapus paket ${p.name}?`)) run(async () => { await deletePackage(p.id); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={() => { const d = parseDetail(p); setPkgModal({ ...p, itemsText: items.join("\n"), detail: d ?? momenDetailOrUndef(p) }); }} className="btn btn-outline btn-sm"><Pencil className="h-3.5 w-3.5" /> Ubah</button>
+                    <button type="button" onClick={() => { if (window.confirm(`Hapus paket ${p.name}?`)) run(async () => { await unwrap(deletePackage(p.id)); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
                     {!p.active && <span className="badge badge-muted ml-auto">Nonaktif</span>}
                   </div>
                 </div>
               );
             })}
             {bPkgs.length === 0 && <p className="col-span-full py-6 text-center text-sm italic text-[#8d97ab]">Belum ada paket untuk brand ini.</p>}
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB PAKET MOMEN ──────────────────────────── */}
+      {tab === "momen" && (
+        <div className="space-y-4">
+          <div className="card overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[#1f2a44]/8 px-4 py-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-[#1f2a44]">Paket Momen &amp; Musiman — {brandLabel(brandTab)}</h3>
+                <p className="text-[11px] text-[#6b7488]">Paket bertema momen (Nataru, Ramadan–Idul Fitri, HUT RI, Hari Anak, Hari Guru, wisuda) dengan format baku A–D: jenis iklan, durasi, harga, bonus.</p>
+              </div>
+              <button type="button" onClick={() => setPkgModal({ brand: brandTab, active: 1, period: "/ paket", featured: 0, sort: 20, itemsText: "", tier: "Paket Momen", detail: { heading: "", subheading: "", jenis: [""], durasi: [""], harga: "", bonus: [""] } })} className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Tambah Paket Momen</button>
+            </div>
+            <div className="grid gap-4 p-4 md:grid-cols-2">
+              {momentPkgsOf(brandTab).map((p) => {
+                const d = parseDetail(p);
+                let items: string[] = [];
+                try { items = JSON.parse(p.items || "[]"); } catch { items = []; }
+                return (
+                  <div key={p.id} className="relative flex flex-col rounded-2xl border-2 border-[#b08736]/30 bg-white p-4">
+                    {!p.active && <span className="absolute -top-2 right-3 rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-600">Nonaktif</span>}
+                    <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#a63d28]">{p.tier || "Paket Momen"}</p>
+                    <p className="mt-1 text-lg font-extrabold text-[#1f2a44]">{d?.heading || p.name}</p>
+                    {d?.subheading && <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#8e6a2a]">{d.subheading}</p>}
+                    <p className="mt-0.5 text-xl font-extrabold text-[#a63d28]">{formatRp(p.price)} <span className="text-xs font-medium text-[#6b7488]">{p.period}</span></p>
+                    <p className="mt-1 text-xs italic text-[#6b7488]">{p.description}</p>
+                    {d ? (
+                      <div className="mt-2 space-y-1.5 text-[11px] leading-snug text-[#3d3830]">
+                        <p><b className="text-[#a63d28]">A.</b> {d.jenis.filter(Boolean).length} jenis iklan: {d.jenis.filter(Boolean).join("; ")}</p>
+                        <p><b className="text-[#a63d28]">B.</b> {d.durasi.filter(Boolean).join(" ")}</p>
+                        <p><b className="text-[#a63d28]">C.</b> {d.harga || formatRp(p.price)}</p>
+                        <p><b className="text-[#a63d28]">D.</b> {d.bonus.filter(Boolean).length} bonus: {d.bonus.filter(Boolean).join("; ")}</p>
+                      </div>
+                    ) : (
+                      <ul className="mt-2 flex-1 space-y-0.5 text-xs text-[#3d3830]">{items.map((it) => (<li key={it}>✦ {it}</li>))}</ul>
+                    )}
+                    <div className="mt-3 flex items-center gap-1.5">
+                      <button type="button" onClick={() => setPkgModal({ ...p, itemsText: items.join("\n"), detail: d ?? { heading: p.name, subheading: "", jenis: [""], durasi: [""], harga: formatRp(p.price), bonus: [""] } })} className="btn btn-outline btn-sm"><Pencil className="h-3.5 w-3.5" /> Ubah</button>
+                      <button type="button" onClick={() => { if (window.confirm(`Hapus paket momen ${p.name}?`)) run(async () => { await deletePackage(p.id); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                    </div>
+                  </div>
+                );
+              })}
+              {momentPkgsOf(brandTab).length === 0 && <p className="col-span-full py-6 text-center text-sm italic text-[#8d97ab]">Belum ada paket momen untuk brand ini.</p>}
+            </div>
           </div>
         </div>
       )}
@@ -191,7 +254,7 @@ export default function IklanManager({
                     <td>
                       <div className="flex justify-end gap-0.5">
                         <button type="button" onClick={() => { let arr: number[] = []; try { arr = JSON.parse(d.slot_ids || "[]"); } catch {} setDealModal({ ...d, slotArr: arr }); }} className="btn btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" /></button>
-                        <button type="button" onClick={() => { if (window.confirm("Hapus catatan kerja sama ini?")) run(async () => { await deleteAdDeal(d.id); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                        <button type="button" onClick={() => { if (window.confirm("Hapus catatan kerja sama ini?")) run(async () => { await unwrap(deleteAdDeal(d.id)); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     </td>
                   </tr>
@@ -240,7 +303,7 @@ export default function IklanManager({
       {/* ═══ MODAL SLOT ═══ */}
       {slotModal && (
         <Modal title={slotModal.id ? "Ubah Slot Iklan" : "Tambah Slot Iklan"} onClose={() => setSlotModal(null)}>
-          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await saveAdSlot({ id: slotModal.id, brand: slotModal.brand || brandTab, code: slotModal.code || "", name: slotModal.name || "", placement: slotModal.placement || "", size: slotModal.size || "", width: Number(slotModal.width) || 0, height: Number(slotModal.height) || 0, rate: Number(slotModal.rate) || 0, unit: slotModal.unit || "/ bulan", active: Boolean(slotModal.active), note: slotModal.note || "", sort: Number(slotModal.sort) || 0 }); setSlotModal(null); }); }}>
+          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await unwrap(saveAdSlot({ id: slotModal.id, brand: slotModal.brand || brandTab, code: slotModal.code || "", name: slotModal.name || "", placement: slotModal.placement || "", size: slotModal.size || "", width: Number(slotModal.width) || 0, height: Number(slotModal.height) || 0, rate: Number(slotModal.rate) || 0, unit: slotModal.unit || "/ bulan", active: Boolean(slotModal.active), note: slotModal.note || "", sort: Number(slotModal.sort) || 0 })); setSlotModal(null); }); }}>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="label">Kode slot</label><input className="input" value={slotModal.code || ""} onChange={(e) => setSlotModal({ ...slotModal, code: e.target.value })} placeholder="mis. billboard" required /></div>
               <div><label className="label">Urutan tampil</label><input type="number" className="input" value={slotModal.sort ?? 0} onChange={(e) => setSlotModal({ ...slotModal, sort: Number(e.target.value) })} /></div>
@@ -261,8 +324,24 @@ export default function IklanManager({
 
       {/* ═══ MODAL PAKET ═══ */}
       {pkgModal && (
-        <Modal title={pkgModal.id ? "Ubah Paket Kemitraan" : "Tambah Paket Kemitraan"} onClose={() => setPkgModal(null)}>
-          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await savePackage({ id: pkgModal.id, brand: pkgModal.brand || brandTab, name: pkgModal.name || "", tier: pkgModal.tier || "", price: Number(pkgModal.price) || 0, period: pkgModal.period || "/ bulan", description: pkgModal.description || "", items: (pkgModal.itemsText || "").split("\n").map((x) => x.trim()).filter(Boolean), featured: Boolean(pkgModal.featured), active: Boolean(pkgModal.active), sort: Number(pkgModal.sort) || 0 }); setPkgModal(null); }); }}>
+        <Modal title={pkgModal.id ? "Ubah Paket" : "Tambah Paket"} onClose={() => setPkgModal(null)}>
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const d = pkgModal.detail;
+            let detailJson = "";
+            if (d) {
+              const cleaned = {
+                heading: (d.heading || pkgModal.name || "").trim(),
+                subheading: (d.subheading || "").trim(),
+                jenis: d.jenis.map((x) => x.trim()).filter(Boolean),
+                durasi: d.durasi.map((x) => x.trim()).filter(Boolean),
+                harga: (d.harga || "").trim(),
+                bonus: d.bonus.map((x) => x.trim()).filter(Boolean),
+              };
+              if (cleaned.jenis.length || cleaned.bonus.length || cleaned.harga) detailJson = JSON.stringify(cleaned);
+            }
+            run(async () => { await unwrap(savePackage({ id: pkgModal.id, brand: pkgModal.brand || brandTab, name: pkgModal.name || "", tier: pkgModal.tier || "", price: Number(pkgModal.price) || 0, period: pkgModal.period || "/ bulan", description: pkgModal.description || "", items: (pkgModal.itemsText || "").split("\n").map((x) => x.trim()).filter(Boolean), featured: Boolean(pkgModal.featured), active: Boolean(pkgModal.active), sort: Number(pkgModal.sort) || 0, moment_detail: detailJson })); setPkgModal(null); });
+          }}>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="label">Nama paket</label><input className="input" value={pkgModal.name || ""} onChange={(e) => setPkgModal({ ...pkgModal, name: e.target.value })} required /></div>
               <div><label className="label">Tingkat / tier</label><input className="input" value={pkgModal.tier || ""} onChange={(e) => setPkgModal({ ...pkgModal, tier: e.target.value })} placeholder="mis. Paket Utama" /></div>
@@ -276,6 +355,33 @@ export default function IklanManager({
                 <label className="flex items-center gap-2 text-sm font-semibold text-[#1f2a44]"><input type="checkbox" checked={Boolean(pkgModal.active)} onChange={(e) => setPkgModal({ ...pkgModal, active: e.target.checked ? 1 : 0 })} /> Paket aktif</label>
               </div>
             </div>
+
+            {/* Format baku paket momen A–D */}
+            <div className="mt-4 rounded-xl border border-[#b08736]/40 bg-[#fbf8f1] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#8e6a2a]">Format baku paket momen (A–D)</p>
+                  <p className="text-[11px] text-[#6b7488]">Isi untuk paket musiman/momen (mis. PAKET IKLAN 3 IN 1). Kosongkan bila paket kemitraan biasa.</p>
+                </div>
+                {pkgModal.detail ? (
+                  <button type="button" onClick={() => setPkgModal({ ...pkgModal, detail: undefined })} className="btn btn-ghost btn-sm text-rose-600">Hapus format</button>
+                ) : (
+                  <button type="button" onClick={() => setPkgModal({ ...pkgModal, detail: { heading: pkgModal.name || "", subheading: "", jenis: [""], durasi: [""], harga: pkgModal.price ? formatRp(Number(pkgModal.price)) : "", bonus: [""] } })} className="btn btn-outline btn-sm"><Sparkles className="h-3.5 w-3.5" /> Aktifkan format A–D</button>
+                )}
+              </div>
+              {pkgModal.detail && (
+                <div className="mt-3 grid gap-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div><label className="label">Judul (heading)</label><input className="input" value={pkgModal.detail.heading} onChange={(e) => setPkgModal({ ...pkgModal, detail: { ...pkgModal.detail!, heading: e.target.value } })} placeholder="PAKET IKLAN 3 IN 1" /></div>
+                    <div><label className="label">Subjudul</label><input className="input" value={pkgModal.detail.subheading || ""} onChange={(e) => setPkgModal({ ...pkgModal, detail: { ...pkgModal.detail!, subheading: e.target.value } })} placeholder="PENAWARAN PAKET IKLAN NATARU DAN IDUL FITRI" /></div>
+                  </div>
+                  <DetailList label="A. Jenis iklan paket (satu per baris)" items={pkgModal.detail.jenis} onChange={(jenis) => setPkgModal({ ...pkgModal, detail: { ...pkgModal.detail!, jenis } })} />
+                  <DetailList label="B. Durasi tayang (satu per baris)" items={pkgModal.detail.durasi} onChange={(durasi) => setPkgModal({ ...pkgModal, detail: { ...pkgModal.detail!, durasi } })} />
+                  <div><label className="label">C. Harga (teks tampil)</label><input className="input" value={pkgModal.detail.harga} onChange={(e) => setPkgModal({ ...pkgModal, detail: { ...pkgModal.detail!, harga: e.target.value } })} placeholder="Rp2.000.000 (all in)" /></div>
+                  <DetailList label="D. Bonus (satu per baris)" items={pkgModal.detail.bonus} onChange={(bonus) => setPkgModal({ ...pkgModal, detail: { ...pkgModal.detail!, bonus } })} />
+                </div>
+              )}
+            </div>
             <ModalActions pending={pending} onCancel={() => setPkgModal(null)} />
           </form>
         </Modal>
@@ -284,15 +390,18 @@ export default function IklanManager({
       {/* ═══ MODAL DEAL ═══ */}
       {dealModal && (
         <Modal title={dealModal.id ? "Ubah Kerja Sama" : "Catat Kerja Sama Iklan"} onClose={() => setDealModal(null)}>
-          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await saveAdDeal({ id: dealModal.id, brand: dealModal.brand || brandTab, contact_id: dealModal.contact_id ?? null, package_id: dealModal.package_id ?? null, slot_ids: dealModal.slotArr || [], title: dealModal.title || "", start_date: dealModal.start_date || "", end_date: dealModal.end_date || "", value: Number(dealModal.value) || 0, status: dealModal.status || "draft", notes: dealModal.notes || "" }); setDealModal(null); }); }}>
+          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await unwrap(saveAdDeal({ id: dealModal.id, brand: dealModal.brand || brandTab, contact_id: dealModal.contact_id ?? null, package_id: dealModal.package_id ?? null, slot_ids: dealModal.slotArr || [], title: dealModal.title || "", start_date: dealModal.start_date || "", end_date: dealModal.end_date || "", value: Number(dealModal.value) || 0, status: dealModal.status || "draft", notes: dealModal.notes || "" })); setDealModal(null); }); }}>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2"><label className="label">Judul kampanye</label><input className="input" value={dealModal.title || ""} onChange={(e) => setDealModal({ ...dealModal, title: e.target.value })} placeholder="mis. Kampanye Akhir Tahun" required /></div>
-              <div><label className="label">Mitra</label>
-                <select className="select" value={dealModal.contact_id ?? ""} onChange={(e) => setDealModal({ ...dealModal, contact_id: e.target.value ? Number(e.target.value) : null })}>
-                  <option value="">— pilih kontak —</option>
-                  {contactsArr.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
-                </select>
-              </div>
+              <ContactPicker
+                label="Mitra"
+                contacts={contactsArr}
+                value={dealModal.contact_id ?? null}
+                onChange={(id) => setDealModal({ ...dealModal, contact_id: id })}
+                defaultType="customer"
+                noneLabel="— Tanpa mitra —"
+                compact
+              />
               <div><label className="label">Paket (opsional)</label>
                 <select className="select" value={dealModal.package_id ?? ""} onChange={(e) => { const p = bPkgs.find((x) => String(x.id) === e.target.value); setDealModal({ ...dealModal, package_id: p?.id ?? null, value: p && !dealModal.value ? p.price : dealModal.value, title: dealModal.title || p?.name || "" }); }}>
                   <option value="">— tanpa paket —</option>
@@ -330,7 +439,7 @@ export default function IklanManager({
       {/* ═══ MODAL LEDGER ═══ */}
       {ledgerModal && (
         <Modal title={ledgerModal.id ? "Ubah Media / Ledger" : "Tambah Media"} onClose={() => setLedgerModal(null)}>
-          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await saveLedger({ id: ledgerModal.id, brand: ledgerModal.brand || brandTab, name: ledgerModal.name || "", publisher: ledgerModal.publisher || "", frequency: ledgerModal.frequency || "Bulanan", circulation: Number(ledgerModal.circulation) || 0, readers: Number(ledgerModal.readers) || 0, audience_note: ledgerModal.audience_note || "", active: Boolean(ledgerModal.active) }); setLedgerModal(null); }); }}>
+          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await unwrap(saveLedger({ id: ledgerModal.id, brand: ledgerModal.brand || brandTab, name: ledgerModal.name || "", publisher: ledgerModal.publisher || "", frequency: ledgerModal.frequency || "Bulanan", circulation: Number(ledgerModal.circulation) || 0, readers: Number(ledgerModal.readers) || 0, audience_note: ledgerModal.audience_note || "", active: Boolean(ledgerModal.active) })); setLedgerModal(null); }); }}>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2"><label className="label">Nama media</label><input className="input" value={ledgerModal.name || ""} onChange={(e) => setLedgerModal({ ...ledgerModal, name: e.target.value })} required /></div>
               <div><label className="label">Penerbit</label><input className="input" value={ledgerModal.publisher || ""} onChange={(e) => setLedgerModal({ ...ledgerModal, publisher: e.target.value })} /></div>
@@ -367,6 +476,20 @@ function ModalActions({ pending, onCancel }: { pending: boolean; onCancel: () =>
     <div className="mt-5 flex justify-end gap-2">
       <button type="button" onClick={onCancel} className="btn btn-ghost">Batal</button>
       <button type="submit" className="btn btn-brand" disabled={pending}><Save className="h-4 w-4" /> {pending ? "Menyimpan…" : "Simpan"}</button>
+    </div>
+  );
+}
+
+function DetailList({ label, items, onChange }: { label: string; items: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <div>
+      <label className="label">{label}</label>
+      <textarea
+        className="textarea"
+        rows={Math.min(5, Math.max(2, items.length))}
+        value={items.join("\n")}
+        onChange={(e) => onChange(e.target.value.split("\n"))}
+      />
     </div>
   );
 }

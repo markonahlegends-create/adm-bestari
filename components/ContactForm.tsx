@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft, Save, Trash2, Building2, User } from "lucide-react";
@@ -29,7 +30,7 @@ export default function ContactForm({ contact, isNew }: { contact: Partial<Conta
     if (!form.name.trim()) { setError("Nama kontak wajib diisi."); return; }
     startTransition(async () => {
       try {
-        await saveContact({ id: contact.id, ...form });
+        await unwrap(saveContact({ id: contact.id, ...form }));
         router.push("/kontak");
       } catch (e2) {
         setError(e2 instanceof Error ? e2.message : "Gagal menyimpan kontak.");
@@ -41,7 +42,7 @@ export default function ContactForm({ contact, isNew }: { contact: Partial<Conta
     if (!contact.id) return;
     if (!window.confirm(`Hapus kontak ${contact.name}?`)) return;
     startTransition(async () => {
-      try { await deleteContact(contact.id!); router.push("/kontak"); } catch (e2) { setError(e2 instanceof Error ? e2.message : "Gagal menghapus kontak."); }
+      try { await unwrap(deleteContact(contact.id!)); router.push("/kontak"); } catch (e2) { setError(e2 instanceof Error ? e2.message : "Gagal menghapus kontak."); }
     });
   };
 

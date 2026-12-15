@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import { Download, CalendarCheck, RefreshCw, Loader2, CheckCircle2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { exportBackup, closeYear, markAllOverdue } from "@/app/actions/finance";
@@ -16,7 +17,7 @@ export default function BackupPanel({ isSuper }: { isSuper: boolean }) {
     setErr(""); setMsg("");
     startTransition(async () => {
       try {
-        const json = await exportBackup();
+        const json = await unwrap(exportBackup());
         const blob = new Blob([json], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -34,7 +35,7 @@ export default function BackupPanel({ isSuper }: { isSuper: boolean }) {
     setErr(""); setMsg("");
     startTransition(async () => {
       try {
-        const out = await closeYear(year);
+        const out = await unwrap(closeYear(year));
         setMsg(`Tahun buku ${year} ditutup. Laba bersih ${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(out.net)} dipindahkan ke Laba Ditahan.`);
         router.refresh();
       } catch (e) { setErr(e instanceof Error ? e.message : "Gagal menutup tahun buku."); }
@@ -44,7 +45,7 @@ export default function BackupPanel({ isSuper }: { isSuper: boolean }) {
   const doOverdue = () => {
     setErr(""); setMsg("");
     startTransition(async () => {
-      try { await markAllOverdue(); setMsg("Status invoice yang lewat jatuh tempo berhasil diperbarui."); router.refresh(); } catch (e) { setErr(e instanceof Error ? e.message : "Gagal memperbarui status."); }
+      try { await unwrap(markAllOverdue()); setMsg("Status invoice yang lewat jatuh tempo berhasil diperbarui."); router.refresh(); } catch (e) { setErr(e instanceof Error ? e.message : "Gagal memperbarui status."); }
     });
   };
 

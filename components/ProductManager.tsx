@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil, Trash2, X, Save, Package, Wrench } from "lucide-react";
 import type { Product } from "@/lib/types";
@@ -23,11 +24,11 @@ export default function ProductManager({ products }: { products: Product[] }) {
     setError("");
     startTransition(async () => {
       try {
-        await saveProduct({
+        await unwrap(saveProduct({
           id: modal.id, sku: modal.sku || "", name: modal.name || "", category: modal.category || "jasa", unit: modal.unit || "paket",
           price: Number(modal.price) || 0, cost: Number(modal.cost) || 0, stock: Number(modal.stock) || 0, min_stock: Number(modal.min_stock) || 0,
           taxable: Boolean(modal.taxable), description: modal.description || "", active: modal.active === 0 ? false : true,
-        });
+        }));
         setModal(null);
         router.refresh();
       } catch (e2) { setError(e2 instanceof Error ? e2.message : "Gagal menyimpan produk."); }
@@ -37,7 +38,7 @@ export default function ProductManager({ products }: { products: Product[] }) {
   const remove = (id: number) => {
     if (!window.confirm("Hapus produk/layanan ini?")) return;
     setError("");
-    startTransition(async () => { try { await deleteProduct(id); router.refresh(); } catch (e2) { setError(e2 instanceof Error ? e2.message : "Gagal menghapus."); } });
+    startTransition(async () => { try { await unwrap(deleteProduct(id)); router.refresh(); } catch (e2) { setError(e2 instanceof Error ? e2.message : "Gagal menghapus."); } });
   };
 
   return (

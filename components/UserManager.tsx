@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil, Trash2, X, Save, ShieldCheck, Shield, User as UserIcon } from "lucide-react";
 import { saveUser, deleteUser } from "@/app/actions/admin";
@@ -25,7 +26,7 @@ export default function UserManager({ users, currentUserId }: { users: URow[]; c
     setError("");
     startTransition(async () => {
       try {
-        await saveUser({ id: modal.id, username: modal.username || "", name: modal.name || "", email: modal.email || "", role: modal.role || "staff", password: modal.password, active: modal.active !== 0 });
+        await unwrap(saveUser({ id: modal.id, username: modal.username || "", name: modal.name || "", email: modal.email || "", role: modal.role || "staff", password: modal.password, active: modal.active !== 0 }));
         setModal(null);
         router.refresh();
       } catch (e2) { setError(e2 instanceof Error ? e2.message : "Gagal menyimpan pengguna."); }
@@ -35,7 +36,7 @@ export default function UserManager({ users, currentUserId }: { users: URow[]; c
   const remove = (u: URow) => {
     if (!window.confirm(`Hapus pengguna ${u.username}?`)) return;
     setError("");
-    startTransition(async () => { try { await deleteUser(u.id); router.refresh(); } catch (e2) { setError(e2 instanceof Error ? e2.message : "Gagal menghapus pengguna."); } });
+    startTransition(async () => { try { await unwrap(deleteUser(u.id)); router.refresh(); } catch (e2) { setError(e2 instanceof Error ? e2.message : "Gagal menghapus pengguna."); } });
   };
 
   return (

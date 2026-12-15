@@ -3,6 +3,7 @@ import { Kop, SignatureBlock } from "./Kop";
 import { Footer } from "./Footer";
 import { BestariKidsMark, SwaraBestariMark } from "@/components/BrandMark";
 import { formatRp, formatDate } from "@/lib/format";
+import { momentDetailFor, isMomentPackage, type MomentDetail } from "@/lib/momentPackages";
 
 // ═══════════════════════════════════════════════════════════════
 //  PROPOSAL PENAWARAN — dengan peta penempatan slot iklan
@@ -372,6 +373,17 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
   const selectedCodes = new Set(slots.filter((s) => selectedSlotIds.has(s.id)).map((s) => s.code));
   const brandSlots = slots.filter((s) => s.brand === brand.key).sort((a, b) => a.sort - b.sort);
   const brandPackages = packages.filter((p) => p.brand === brand.key).sort((a, b) => a.sort - b.sort);
+  // Paket momen terpilih → halaman format baku A–D (termasuk PAKET IKLAN 3 IN 1)
+  const momentSelected = brandPackages
+    .filter((p) => selectedPackageIds.has(p.id) && (p.moment_detail || isMomentPackage(p)))
+    .map((p) => {
+      let detail: MomentDetail | undefined;
+      if (p.moment_detail) {
+        try { detail = JSON.parse(p.moment_detail) as MomentDetail; } catch { detail = undefined; }
+      }
+      return { pkg: p, detail: detail ?? momentDetailFor(p.name) };
+    })
+    .filter((x): x is { pkg: PackageRow; detail: MomentDetail } => Boolean(x.detail));
   const validity = meta.validity_days ?? 14;
   const periode = meta.periode || "—";
   const items = meta.selected_items ?? [];
@@ -657,7 +669,9 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
                   background: picked ? (isKids ? "#f7e9df" : "#f1e7cd") : isKids ? "#fffdf8" : "#fbf8f1",
                 }}
               >
-                <span className="text-[7.5px] font-extrabold uppercase tracking-[0.18em]" style={{ color: accent }}>{p.tier}</span>
+                <span className="text-[7.5px] font-extrabold uppercase tracking-[0.18em]" style={{ color: accent }}>
+                  {p.moment_detail || isMomentPackage(p) ? "★ Paket Momen · " : ""}{p.tier}
+                </span>
                 <p className={`${isKids ? "font-bk-display" : "font-sb-display"} mt-0.5 text-[16px] font-semibold`} style={{ color: ink }}>{p.name}</p>
                 <p className="mt-1">
                   <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[15px] font-bold`} style={{ color: accent }}>{formatRp(p.price)}</span>
@@ -686,12 +700,96 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
     "rates"
   );
 
+  // ── HALAMAN PAKET MOMEN (bila ada paket momen terpilih)
+  const momentPage = momentSelected.length
+    ? pageShell(
+        <>
+          <Kop brand={brand} compact />
+          <div className={`px-9 pb-10 pt-5 ${isKids ? "" : "font-sb-body"}`} style={{ color: ink }}>
+            <SectionTitle tone={tone} no="07" title="Paket Momen & Musiman" />
+            <p className="mb-3 text-[10px] leading-relaxed" style={{ color: "#4b5670" }}>
+              Penawaran paket iklan bertema momen besar sepanjang tahun. Format baku setiap paket: <b>A</b> jenis iklan,{" "}
+              <b>B</b> durasi tayang, <b>C</b> harga, dan <b>D</b> bonus. Seluruh paket dapat digabungkan dengan slot display reguler.
+            </p>
+            <div className="space-y-4">
+              {momentSelected.map(({ pkg, detail }) => (
+                <div key={pkg.id} className="overflow-hidden rounded-xl border-2" style={{ borderColor: accent, background: isKids ? "#fffdf8" : "#fbf8f1" }}>
+                  <div className="px-4 py-3" style={{ background: isKids ? "#1f2a44" : "#14120f", color: "#fbf8f1" }}>
+                    <p className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[21px] font-semibold uppercase leading-tight tracking-[0.04em]`} style={{ color: isKids ? "#f3d691" : "#d0af62" }}>
+                      {detail.heading || pkg.name}
+                    </p>
+                    {detail.subheading && (
+                      <p className="mt-0.5 text-[10px] font-extrabold uppercase tracking-[0.24em]" style={{ color: isKids ? "#f4e7d2" : "#d0af62", opacity: 0.9 }}>
+                        {detail.subheading}
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid gap-3 p-4 text-[10.5px] leading-relaxed">
+                    <div className="grid grid-cols-[22px_1fr] gap-2">
+                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[20px] font-semibold leading-none`} style={{ color: accent }}>A</span>
+                      <div>
+                        <p className="text-[9px] font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>Jenis iklan paket</p>
+                        <ol className="mt-1 space-y-1" style={{ color: "#3d3830" }}>
+                          {detail.jenis.map((j, i) => (
+                            <li key={i} className="flex gap-1.5">
+                              <span className="font-bold" style={{ color: accent }}>{i + 1})</span>
+                              <span>{j}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-[22px_1fr] gap-2 border-t pt-2.5" style={{ borderColor: isKids ? "#e9e0cf" : "#ddd2bb" }}>
+                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[20px] font-semibold leading-none`} style={{ color: accent }}>B</span>
+                      <div>
+                        <p className="text-[9px] font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>Durasi tayang</p>
+                        <ul className="mt-1 space-y-1" style={{ color: "#3d3830" }}>
+                          {detail.durasi.map((d, i) => (
+                            <li key={i} className="flex gap-1.5"><span style={{ color: accent }}>•</span><span>{d}</span></li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-[22px_1fr] gap-2 border-t pt-2.5" style={{ borderColor: isKids ? "#e9e0cf" : "#ddd2bb" }}>
+                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[20px] font-semibold leading-none`} style={{ color: accent }}>C</span>
+                      <div>
+                        <p className="text-[9px] font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>Harga</p>
+                        <p className={`${isKids ? "font-bk-display" : "font-sb-display"} mt-1 text-[20px] font-semibold`} style={{ color: ink }}>{detail.harga || formatRp(pkg.price)}</p>
+                        {detail.harga && (
+                          <p className="text-[9px] italic" style={{ color: "#8a93a8" }}>Harga paket sudah termasuk seluruh komponen di atas (all in).</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-[22px_1fr] gap-2 border-t pt-2.5" style={{ borderColor: isKids ? "#e9e0cf" : "#ddd2bb" }}>
+                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[20px] font-semibold leading-none`} style={{ color: accent }}>D</span>
+                      <div>
+                        <p className="text-[9px] font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>Bonus</p>
+                        <ol className="mt-1 space-y-1" style={{ color: "#3d3830" }}>
+                          {detail.bonus.map((b, i) => (
+                            <li key={i} className="flex gap-1.5">
+                              <span className="font-bold" style={{ color: accent }}>{i + 1})</span>
+                              <span>{b}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>,
+        "moment"
+      )
+    : null;
+
   // ── HALAMAN 5: RINCIAN PENAWARAN & KETENTUAN
   const offerPage = pageShell(
     <>
       <Kop brand={brand} compact />
       <div className={`px-9 pb-10 pt-5 ${isKids ? "" : "font-sb-body"}`} style={{ color: ink }}>
-        <SectionTitle tone={tone} no="07" title="Rincian Penawaran" />
+        <SectionTitle tone={tone} no={momentSelected.length ? "08" : "07"} title="Rincian Penawaran" />
         {items.length > 0 ? (
           <div className="overflow-hidden rounded-lg border" style={{ borderColor: isKids ? "#d9cfbd" : "#c9b88e" }}>
             <table className="w-full border-collapse text-[10px]">
@@ -762,7 +860,7 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
           </div>
         </div>
 
-        <SectionTitle tone={tone} no="08" title="Mari Berdiskusi" />
+        <SectionTitle tone={tone} no={momentSelected.length ? "09" : "08"} title="Mari Berdiskusi" />
         <div className="flex items-end justify-between gap-6">
           <div className="text-[10.5px] leading-relaxed" style={{ color: "#3d3830" }}>
             <p className="font-bold" style={{ color: ink }}>{isKids ? "Redaksi Bestari Kids" : "Tim Iklan Swara Bestari"}</p>
@@ -799,6 +897,7 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
       {about}
       {mapPage}
       {ratePage}
+      {momentPage}
       {offerPage}
     </>
   );

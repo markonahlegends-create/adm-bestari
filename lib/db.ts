@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import fs from "node:fs";
 import crypto from "node:crypto";
-import { runSeed } from "./seed";
+import { runSeed, ensureMomentCatalog } from "./seed";
 
 // ─────────────────────────────────────────────────────────────
 //  Adm Bestari — Lapisan Basis Data (SQLite bawaan Node.js)
@@ -25,6 +25,7 @@ export function getDb(): DatabaseSync {
   migrate(db);
   globalThis.__admBestariDb = db;
   seedIfEmpty(db);
+  ensureMomentCatalog();
   return db;
 }
 
@@ -105,6 +106,12 @@ export function logActivity(user: string, action: string, detail = "") {
   } catch {
     /* pencatatan log tidak boleh menggagalkan operasi utama */
   }
+}
+
+function ensureColumn(db: DatabaseSync, table: string, column: string, ddl: string) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (cols.some((c) => c.name === column)) return;
+  db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
 }
 
 function migrate(db: DatabaseSync) {
@@ -359,7 +366,8 @@ function migrate(db: DatabaseSync) {
       items TEXT NOT NULL DEFAULT '[]',
       featured INTEGER NOT NULL DEFAULT 0,
       active INTEGER NOT NULL DEFAULT 1,
-      sort INTEGER NOT NULL DEFAULT 0
+      sort INTEGER NOT NULL DEFAULT 0,
+      moment_detail TEXT NOT NULL DEFAULT ''
     );
 
     CREATE TABLE IF NOT EXISTS ad_deals (
@@ -387,6 +395,7 @@ function migrate(db: DatabaseSync) {
       created_at TEXT NOT NULL DEFAULT ''
     );
   `);
+  ensureColumn(db, "packages", "moment_detail", "TEXT NOT NULL DEFAULT ''");
 }
 
 // ── Seed dipisah ke modul tersendiri agar mudah dibaca ──

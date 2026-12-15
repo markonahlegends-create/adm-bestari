@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unwrap } from "@/lib/actionResult";
 import { Plus, Pencil, Trash2, X, Save, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { saveAccount, deleteAccount } from "@/app/actions/finance";
@@ -42,7 +43,7 @@ export default function CoaManager({ accounts }: { accounts: Row[] }) {
     setError("");
     startTransition(async () => {
       try {
-        await saveAccount({
+        await unwrap(saveAccount({
           id: editing.id,
           code: editing.code || "",
           name: editing.name || "",
@@ -50,7 +51,7 @@ export default function CoaManager({ accounts }: { accounts: Row[] }) {
           normal: editing.normal || "debit",
           group_name: editing.group_name || "Beban Operasional",
           is_cash: Boolean(editing.is_cash),
-        });
+        }));
         setEditing(null);
         router.refresh();
       } catch (e2) {
@@ -64,7 +65,7 @@ export default function CoaManager({ accounts }: { accounts: Row[] }) {
     setError("");
     startTransition(async () => {
       try {
-        await deleteAccount(id);
+        await unwrap(deleteAccount(id));
         router.refresh();
       } catch (e2) {
         setError(e2 instanceof Error ? e2.message : "Gagal menghapus akun.");
