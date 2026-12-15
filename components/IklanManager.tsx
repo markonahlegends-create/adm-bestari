@@ -1,0 +1,372 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, Pencil, Trash2, X, Save, LayoutTemplate, Package as PackageIcon, Handshake, Newspaper } from "lucide-react";
+import type { AdSlotRow, PackageRow, AdDealRow, LedgerRow, Contact } from "@/lib/types";
+import { formatRp, formatDateShort } from "@/lib/format";
+import { brandLabel } from "@/lib/brands";
+import { saveAdSlot, deleteAdSlot, savePackage, deletePackage, saveLedger, saveAdDeal, deleteAdDeal } from "@/app/actions/admin";
+
+type Tab = "slot" | "paket" | "deal" | "media";
+
+const TABS: { key: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { key: "slot", label: "Slot Iklan", icon: LayoutTemplate },
+  { key: "paket", label: "Paket Kemitraan", icon: PackageIcon },
+  { key: "deal", label: "Kerja Sama (Deal)", icon: Handshake },
+  { key: "media", label: "Media & Sirkulasi", icon: Newspaper },
+];
+
+const DEAL_STATUS: Record<string, { label: string; cls: string }> = {
+  draft: { label: "Draft", cls: "badge-muted" },
+  terkirim: { label: "Penawaran", cls: "badge-sky" },
+  berjalan: { label: "Berjalan", cls: "badge-gold" },
+  selesai: { label: "Selesai", cls: "badge-green" },
+  batal: { label: "Batal", cls: "badge-rose" },
+};
+
+export default function IklanManager({
+  initialTab,
+  slots,
+  packages,
+  deals,
+  ledgers,
+  contacts,
+}: {
+  initialTab: Tab;
+  slots: AdSlotRow[];
+  packages: PackageRow[];
+  deals: AdDealRow[];
+  ledgers: LedgerRow[];
+  contacts: Contact[];
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [brandTab, setBrandTab] = useState<"bestari-kids" | "swara-bestari">("bestari-kids");
+  const [error, setError] = useState("");
+
+  const [slotModal, setSlotModal] = useState<Partial<AdSlotRow> | null>(null);
+  const [pkgModal, setPkgModal] = useState<(Partial<PackageRow> & { itemsText?: string }) | null>(null);
+  const [dealModal, setDealModal] = useState<(Partial<AdDealRow> & { slotArr?: number[] }) | null>(null);
+  const [ledgerModal, setLedgerModal] = useState<Partial<LedgerRow> | null>(null);
+
+  const run = (fn: () => Promise<void>) => {
+    setError("");
+    startTransition(async () => {
+      try { await fn(); router.refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Terjadi kesalahan."); }
+    });
+  };
+
+  const switchTab = (t: Tab) => { setTab(t); router.replace(`/iklan?tab=${t}`, { scroll: false }); };
+
+  const bSlots = slots.filter((s) => s.brand === brandTab).sort((a, b) => a.sort - b.sort);
+  const bPkgs = packages.filter((p) => p.brand === brandTab).sort((a, b) => a.sort - b.sort);
+  const bDeals = deals.filter((d) => d.brand === brandTab);
+  const bLedgers = ledgers.filter((l) => l.brand === brandTab);
+  const contactsArr = contacts;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap rounded-xl bg-[#1f2a44]/8 p-1">
+          {TABS.map((t) => {
+            const Icon = t.icon;
+            return (
+              <button key={t.key} type="button" onClick={() => switchTab(t.key)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${tab === t.key ? "bg-white text-[#1f2a44] shadow-sm" : "text-[#5b6478] hover:text-[#1f2a44]"}`}>
+                <Icon className="h-3.5 w-3.5" /> {t.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="ml-auto flex rounded-xl bg-[#1f2a44]/8 p-1">
+          {(["bestari-kids", "swara-bestari"] as const).map((b) => (
+            <button key={b} type="button" onClick={() => setBrandTab(b)} className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${brandTab === b ? (b === "bestari-kids" ? "bg-[#a63d28] text-white shadow-sm" : "bg-[#8e6a2a] text-white shadow-sm") : "text-[#5b6478] hover:text-[#1f2a44]"}`}>
+              {brandLabel(b)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error && <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700">{error}</div>}
+
+      {/* ── TAB SLOT IKLAN ─────────────────────────────── */}
+      {tab === "slot" && (
+        <div className="card overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#1f2a44]/8 px-4 py-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-[#1f2a44]">Slot Iklan {brandLabel(brandTab)}</h3>
+              <p className="text-[11px] text-[#6b7488]">{bSlots.length} slot · ditampilkan pada peta penempatan di proposal penawaran</p>
+            </div>
+            <button type="button" onClick={() => setSlotModal({ brand: brandTab, active: 1, unit: "/ bulan", sort: bSlots.length + 1, width: 300, height: 250 })} className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Tambah Slot</button>
+          </div>
+          <div className="table-wrap">
+            <table className="tbl">
+              <thead>
+                <tr><th>Kode</th><th>Nama Slot</th><th>Penempatan</th><th>Ukuran</th><th className="num">Tarif</th><th className="num">Urutan</th><th>Status</th><th /></tr>
+              </thead>
+              <tbody>
+                {bSlots.map((s) => (
+                  <tr key={s.id}>
+                    <td><span className="rounded bg-[#1f2a44]/8 px-2 py-0.5 font-mono text-[11px] font-bold text-[#1f2a44]">{s.code}</span></td>
+                    <td className="max-w-[220px]"><p className="truncate font-bold text-[#1f2a44]">{s.name}</p><p className="truncate text-[11px] text-[#8d97ab]">{s.note}</p></td>
+                    <td className="max-w-[200px] truncate text-xs text-[#5b6478]">{s.placement}</td>
+                    <td className="whitespace-nowrap text-xs font-semibold">{s.size || `${s.width}×${s.height}`}</td>
+                    <td className="num font-bold">{formatRp(s.rate)} <span className="text-[10px] font-normal text-[#8d97ab]">{s.unit}</span></td>
+                    <td className="num text-xs">{s.sort}</td>
+                    <td><span className={`badge ${s.active ? "badge-green" : "badge-muted"}`}>{s.active ? "Aktif" : "Nonaktif"}</span></td>
+                    <td>
+                      <div className="flex justify-end gap-0.5">
+                        <button type="button" onClick={() => setSlotModal(s)} className="btn btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" /></button>
+                        <button type="button" onClick={() => { if (window.confirm(`Hapus slot ${s.name}?`)) run(async () => { await deleteAdSlot(s.id); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB PAKET ─────────────────────────────────── */}
+      {tab === "paket" && (
+        <div className="card overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#1f2a44]/8 px-4 py-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-[#1f2a44]">Paket Kemitraan {brandLabel(brandTab)}</h3>
+              <p className="text-[11px] text-[#6b7488]">Paket tampil di halaman 4 proposal dan dapat dipilih per proposal</p>
+            </div>
+            <button type="button" onClick={() => setPkgModal({ brand: brandTab, active: 1, period: "/ bulan", featured: 0, sort: bPkgs.length + 1, itemsText: "" })} className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Tambah Paket</button>
+          </div>
+          <div className="grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
+            {bPkgs.map((p) => {
+              let items: string[] = [];
+              try { items = JSON.parse(p.items || "[]"); } catch { items = []; }
+              return (
+                <div key={p.id} className="relative flex flex-col rounded-2xl border-2 border-[#1f2a44]/10 bg-white p-4">
+                  {p.featured ? <span className="absolute -top-2 right-3 rounded-full bg-[#e3a72f] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1f2a44]">★ Unggulan</span> : null}
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#a63d28]">{p.tier}</p>
+                  <p className="mt-1 text-lg font-extrabold text-[#1f2a44]">{p.name}</p>
+                  <p className="mt-0.5 text-xl font-extrabold text-[#a63d28]">{formatRp(p.price)} <span className="text-xs font-medium text-[#6b7488]">{p.period}</span></p>
+                  <p className="mt-1 text-xs italic text-[#6b7488]">{p.description}</p>
+                  <ul className="mt-2 flex-1 space-y-0.5 text-xs text-[#3d3830]">
+                    {items.map((it) => (<li key={it}>✦ {it}</li>))}
+                  </ul>
+                  <div className="mt-3 flex items-center gap-1.5">
+                    <button type="button" onClick={() => setPkgModal({ ...p, itemsText: items.join("\n") })} className="btn btn-outline btn-sm"><Pencil className="h-3.5 w-3.5" /> Ubah</button>
+                    <button type="button" onClick={() => { if (window.confirm(`Hapus paket ${p.name}?`)) run(async () => { await deletePackage(p.id); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                    {!p.active && <span className="badge badge-muted ml-auto">Nonaktif</span>}
+                  </div>
+                </div>
+              );
+            })}
+            {bPkgs.length === 0 && <p className="col-span-full py-6 text-center text-sm italic text-[#8d97ab]">Belum ada paket untuk brand ini.</p>}
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB DEAL ──────────────────────────────────── */}
+      {tab === "deal" && (
+        <div className="card overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#1f2a44]/8 px-4 py-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-[#1f2a44]">Kerja Sama Iklan {brandLabel(brandTab)}</h3>
+              <p className="text-[11px] text-[#6b7488]">Pipeline penawaran → berjalan → selesai untuk tiap mitra</p>
+            </div>
+            <button type="button" onClick={() => setDealModal({ brand: brandTab, status: "draft", start_date: new Date().toISOString().slice(0, 10), end_date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), slotArr: [], value: 0 })} className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Catat Kerja Sama</button>
+          </div>
+          <div className="table-wrap">
+            <table className="tbl">
+              <thead><tr><th>No. Deal</th><th>Mitra</th><th>Judul Kampanye</th><th>Periode</th><th className="num">Nilai</th><th>Status</th><th /></tr></thead>
+              <tbody>
+                {bDeals.map((d) => (
+                  <tr key={d.id}>
+                    <td className="font-mono text-[11px] font-bold text-[#a63d28]">{d.deal_no}</td>
+                    <td className="max-w-[160px] truncate text-sm font-semibold">{d.contact_name || "—"}</td>
+                    <td className="max-w-[220px] truncate text-xs text-[#5b6478]">{d.title || "—"}</td>
+                    <td className="whitespace-nowrap text-xs">{formatDateShort(d.start_date)} – {formatDateShort(d.end_date)}</td>
+                    <td className="num font-bold">{formatRp(d.value)}</td>
+                    <td><span className={`badge ${DEAL_STATUS[d.status]?.cls ?? "badge-muted"}`}>{DEAL_STATUS[d.status]?.label ?? d.status}</span></td>
+                    <td>
+                      <div className="flex justify-end gap-0.5">
+                        <button type="button" onClick={() => { let arr: number[] = []; try { arr = JSON.parse(d.slot_ids || "[]"); } catch {} setDealModal({ ...d, slotArr: arr }); }} className="btn btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" /></button>
+                        <button type="button" onClick={() => { if (window.confirm("Hapus catatan kerja sama ini?")) run(async () => { await deleteAdDeal(d.id); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {bDeals.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-sm italic text-[#8d97ab]">Belum ada kerja sama tercatat untuk brand ini.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB MEDIA ─────────────────────────────────── */}
+      {tab === "media" && (
+        <div className="card overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#1f2a44]/8 px-4 py-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-[#1f2a44]">Media & Sirkulasi — {brandLabel(brandTab)}</h3>
+              <p className="text-[11px] text-[#6b7488]">Data ini mengisi halaman profil media pada proposal penawaran</p>
+            </div>
+            <button type="button" onClick={() => setLedgerModal({ brand: brandTab, active: 1, frequency: "Bulanan", circulation: 0, readers: 0 })} className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Tambah Media</button>
+          </div>
+          <div className="grid gap-4 p-4 md:grid-cols-2">
+            {bLedgers.map((l) => (
+              <div key={l.id} className="rounded-2xl border border-[#1f2a44]/10 bg-white p-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-base font-extrabold text-[#1f2a44]">{l.name}</p>
+                    <p className="text-[11px] text-[#6b7488]">Penerbit: {l.publisher || "—"} · {l.frequency}</p>
+                  </div>
+                  <div className="flex gap-0.5">
+                    <button type="button" onClick={() => setLedgerModal(l)} className="btn btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" /></button>
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-[#faf7f0] px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-wider text-[#8d97ab]">Sirkulasi</p><p className="text-sm font-extrabold text-[#1f2a44]">{l.circulation.toLocaleString("id-ID")}</p></div>
+                  <div className="rounded-xl bg-[#faf7f0] px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-wider text-[#8d97ab]">Pembaca / bulan</p><p className="text-sm font-extrabold text-[#1f2a44]">{l.readers.toLocaleString("id-ID")}</p></div>
+                </div>
+                {l.audience_note && <p className="mt-3 text-xs leading-relaxed text-[#5b6478]">{l.audience_note}</p>}
+              </div>
+            ))}
+            {bLedgers.length === 0 && <p className="col-span-full py-6 text-center text-sm italic text-[#8d97ab]">Belum ada data media untuk brand ini.</p>}
+          </div>
+        </div>
+      )}
+
+      {/* ═══ MODAL SLOT ═══ */}
+      {slotModal && (
+        <Modal title={slotModal.id ? "Ubah Slot Iklan" : "Tambah Slot Iklan"} onClose={() => setSlotModal(null)}>
+          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await saveAdSlot({ id: slotModal.id, brand: slotModal.brand || brandTab, code: slotModal.code || "", name: slotModal.name || "", placement: slotModal.placement || "", size: slotModal.size || "", width: Number(slotModal.width) || 0, height: Number(slotModal.height) || 0, rate: Number(slotModal.rate) || 0, unit: slotModal.unit || "/ bulan", active: Boolean(slotModal.active), note: slotModal.note || "", sort: Number(slotModal.sort) || 0 }); setSlotModal(null); }); }}>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="label">Kode slot</label><input className="input" value={slotModal.code || ""} onChange={(e) => setSlotModal({ ...slotModal, code: e.target.value })} placeholder="mis. billboard" required /></div>
+              <div><label className="label">Urutan tampil</label><input type="number" className="input" value={slotModal.sort ?? 0} onChange={(e) => setSlotModal({ ...slotModal, sort: Number(e.target.value) })} /></div>
+              <div className="col-span-2"><label className="label">Nama slot</label><input className="input" value={slotModal.name || ""} onChange={(e) => setSlotModal({ ...slotModal, name: e.target.value })} required /></div>
+              <div className="col-span-2"><label className="label">Penempatan</label><input className="input" value={slotModal.placement || ""} onChange={(e) => setSlotModal({ ...slotModal, placement: e.target.value })} placeholder="mis. Di bawah header utama halaman depan" /></div>
+              <div><label className="label">Ukuran (teks)</label><input className="input" value={slotModal.size || ""} onChange={(e) => setSlotModal({ ...slotModal, size: e.target.value })} placeholder="970 × 250 px" /></div>
+              <div><label className="label">Satuan</label><input className="input" value={slotModal.unit || "/ bulan"} onChange={(e) => setSlotModal({ ...slotModal, unit: e.target.value })} /></div>
+              <div><label className="label">Lebar (px)</label><input type="number" className="input" value={slotModal.width ?? 0} onChange={(e) => setSlotModal({ ...slotModal, width: Number(e.target.value) })} /></div>
+              <div><label className="label">Tinggi (px)</label><input type="number" className="input" value={slotModal.height ?? 0} onChange={(e) => setSlotModal({ ...slotModal, height: Number(e.target.value) })} /></div>
+              <div className="col-span-2"><label className="label">Tarif (Rp)</label><input type="number" className="input" value={slotModal.rate ?? 0} onChange={(e) => setSlotModal({ ...slotModal, rate: Number(e.target.value) })} /></div>
+              <div className="col-span-2"><label className="label">Catatan</label><textarea className="textarea" rows={2} value={slotModal.note || ""} onChange={(e) => setSlotModal({ ...slotModal, note: e.target.value })} /></div>
+              <label className="col-span-2 flex items-center gap-2 text-sm font-semibold text-[#1f2a44]"><input type="checkbox" checked={Boolean(slotModal.active)} onChange={(e) => setSlotModal({ ...slotModal, active: e.target.checked ? 1 : 0 })} /> Slot aktif dan tampil di proposal</label>
+            </div>
+            <ModalActions pending={pending} onCancel={() => setSlotModal(null)} />
+          </form>
+        </Modal>
+      )}
+
+      {/* ═══ MODAL PAKET ═══ */}
+      {pkgModal && (
+        <Modal title={pkgModal.id ? "Ubah Paket Kemitraan" : "Tambah Paket Kemitraan"} onClose={() => setPkgModal(null)}>
+          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await savePackage({ id: pkgModal.id, brand: pkgModal.brand || brandTab, name: pkgModal.name || "", tier: pkgModal.tier || "", price: Number(pkgModal.price) || 0, period: pkgModal.period || "/ bulan", description: pkgModal.description || "", items: (pkgModal.itemsText || "").split("\n").map((x) => x.trim()).filter(Boolean), featured: Boolean(pkgModal.featured), active: Boolean(pkgModal.active), sort: Number(pkgModal.sort) || 0 }); setPkgModal(null); }); }}>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="label">Nama paket</label><input className="input" value={pkgModal.name || ""} onChange={(e) => setPkgModal({ ...pkgModal, name: e.target.value })} required /></div>
+              <div><label className="label">Tingkat / tier</label><input className="input" value={pkgModal.tier || ""} onChange={(e) => setPkgModal({ ...pkgModal, tier: e.target.value })} placeholder="mis. Paket Utama" /></div>
+              <div><label className="label">Harga (Rp)</label><input type="number" className="input" value={pkgModal.price ?? 0} onChange={(e) => setPkgModal({ ...pkgModal, price: Number(e.target.value) })} /></div>
+              <div><label className="label">Periode</label><input className="input" value={pkgModal.period || "/ bulan"} onChange={(e) => setPkgModal({ ...pkgModal, period: e.target.value })} /></div>
+              <div className="col-span-2"><label className="label">Deskripsi singkat</label><input className="input" value={pkgModal.description || ""} onChange={(e) => setPkgModal({ ...pkgModal, description: e.target.value })} /></div>
+              <div className="col-span-2"><label className="label">Isi paket (satu poin per baris)</label><textarea className="textarea" rows={4} value={pkgModal.itemsText || ""} onChange={(e) => setPkgModal({ ...pkgModal, itemsText: e.target.value })} placeholder={"Billboard 970×250\nNative article\nLaporan performa bulanan"} /></div>
+              <div><label className="label">Urutan</label><input type="number" className="input" value={pkgModal.sort ?? 0} onChange={(e) => setPkgModal({ ...pkgModal, sort: Number(e.target.value) })} /></div>
+              <div className="flex flex-col justify-end gap-1.5">
+                <label className="flex items-center gap-2 text-sm font-semibold text-[#1f2a44]"><input type="checkbox" checked={Boolean(pkgModal.featured)} onChange={(e) => setPkgModal({ ...pkgModal, featured: e.target.checked ? 1 : 0 })} /> Tandai unggulan</label>
+                <label className="flex items-center gap-2 text-sm font-semibold text-[#1f2a44]"><input type="checkbox" checked={Boolean(pkgModal.active)} onChange={(e) => setPkgModal({ ...pkgModal, active: e.target.checked ? 1 : 0 })} /> Paket aktif</label>
+              </div>
+            </div>
+            <ModalActions pending={pending} onCancel={() => setPkgModal(null)} />
+          </form>
+        </Modal>
+      )}
+
+      {/* ═══ MODAL DEAL ═══ */}
+      {dealModal && (
+        <Modal title={dealModal.id ? "Ubah Kerja Sama" : "Catat Kerja Sama Iklan"} onClose={() => setDealModal(null)}>
+          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await saveAdDeal({ id: dealModal.id, brand: dealModal.brand || brandTab, contact_id: dealModal.contact_id ?? null, package_id: dealModal.package_id ?? null, slot_ids: dealModal.slotArr || [], title: dealModal.title || "", start_date: dealModal.start_date || "", end_date: dealModal.end_date || "", value: Number(dealModal.value) || 0, status: dealModal.status || "draft", notes: dealModal.notes || "" }); setDealModal(null); }); }}>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><label className="label">Judul kampanye</label><input className="input" value={dealModal.title || ""} onChange={(e) => setDealModal({ ...dealModal, title: e.target.value })} placeholder="mis. Kampanye Akhir Tahun" required /></div>
+              <div><label className="label">Mitra</label>
+                <select className="select" value={dealModal.contact_id ?? ""} onChange={(e) => setDealModal({ ...dealModal, contact_id: e.target.value ? Number(e.target.value) : null })}>
+                  <option value="">— pilih kontak —</option>
+                  {contactsArr.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                </select>
+              </div>
+              <div><label className="label">Paket (opsional)</label>
+                <select className="select" value={dealModal.package_id ?? ""} onChange={(e) => { const p = bPkgs.find((x) => String(x.id) === e.target.value); setDealModal({ ...dealModal, package_id: p?.id ?? null, value: p && !dealModal.value ? p.price : dealModal.value, title: dealModal.title || p?.name || "" }); }}>
+                  <option value="">— tanpa paket —</option>
+                  {bPkgs.map((p) => (<option key={p.id} value={p.id}>{p.name} — {formatRp(p.price)}</option>))}
+                </select>
+              </div>
+              <div><label className="label">Mulai</label><input type="date" className="input" value={dealModal.start_date || ""} onChange={(e) => setDealModal({ ...dealModal, start_date: e.target.value })} /></div>
+              <div><label className="label">Selesai</label><input type="date" className="input" value={dealModal.end_date || ""} onChange={(e) => setDealModal({ ...dealModal, end_date: e.target.value })} /></div>
+              <div><label className="label">Nilai kerja sama (Rp)</label><input type="number" className="input" value={dealModal.value ?? 0} onChange={(e) => setDealModal({ ...dealModal, value: Number(e.target.value) })} /></div>
+              <div><label className="label">Status</label>
+                <select className="select" value={dealModal.status || "draft"} onChange={(e) => setDealModal({ ...dealModal, status: e.target.value as AdDealRow["status"] })}>
+                  {Object.entries(DEAL_STATUS).map(([k, v]) => (<option key={k} value={k}>{v.label}</option>))}
+                </select>
+              </div>
+              <div className="col-span-2">
+                <label className="label">Slot yang dipakai</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {bSlots.map((s) => {
+                    const on = (dealModal.slotArr || []).includes(s.id);
+                    return (
+                      <button key={s.id} type="button" onClick={() => { const cur = new Set(dealModal.slotArr || []); if (on) cur.delete(s.id); else cur.add(s.id); setDealModal({ ...dealModal, slotArr: [...cur] }); }} className={`rounded-lg border px-2 py-1 text-[11px] font-bold transition ${on ? "border-[#a63d28] bg-[#a63d28] text-white" : "border-[#1f2a44]/15 bg-white text-[#5b6478] hover:border-[#a63d28]/50"}`}>
+                        {s.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="col-span-2"><label className="label">Catatan</label><textarea className="textarea" rows={2} value={dealModal.notes || ""} onChange={(e) => setDealModal({ ...dealModal, notes: e.target.value })} /></div>
+            </div>
+            <ModalActions pending={pending} onCancel={() => setDealModal(null)} />
+          </form>
+        </Modal>
+      )}
+
+      {/* ═══ MODAL LEDGER ═══ */}
+      {ledgerModal && (
+        <Modal title={ledgerModal.id ? "Ubah Media / Ledger" : "Tambah Media"} onClose={() => setLedgerModal(null)}>
+          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await saveLedger({ id: ledgerModal.id, brand: ledgerModal.brand || brandTab, name: ledgerModal.name || "", publisher: ledgerModal.publisher || "", frequency: ledgerModal.frequency || "Bulanan", circulation: Number(ledgerModal.circulation) || 0, readers: Number(ledgerModal.readers) || 0, audience_note: ledgerModal.audience_note || "", active: Boolean(ledgerModal.active) }); setLedgerModal(null); }); }}>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><label className="label">Nama media</label><input className="input" value={ledgerModal.name || ""} onChange={(e) => setLedgerModal({ ...ledgerModal, name: e.target.value })} required /></div>
+              <div><label className="label">Penerbit</label><input className="input" value={ledgerModal.publisher || ""} onChange={(e) => setLedgerModal({ ...ledgerModal, publisher: e.target.value })} /></div>
+              <div><label className="label">Frekuensi terbit</label><input className="input" value={ledgerModal.frequency || ""} onChange={(e) => setLedgerModal({ ...ledgerModal, frequency: e.target.value })} placeholder="mis. Bulanan / Harian daring" /></div>
+              <div><label className="label">Sirkulasi (eks/bulan)</label><input type="number" className="input" value={ledgerModal.circulation ?? 0} onChange={(e) => setLedgerModal({ ...ledgerModal, circulation: Number(e.target.value) })} /></div>
+              <div><label className="label">Pembaca (orang/bulan)</label><input type="number" className="input" value={ledgerModal.readers ?? 0} onChange={(e) => setLedgerModal({ ...ledgerModal, readers: Number(e.target.value) })} /></div>
+              <div className="col-span-2"><label className="label">Catatan audiens</label><textarea className="textarea" rows={3} value={ledgerModal.audience_note || ""} onChange={(e) => setLedgerModal({ ...ledgerModal, audience_note: e.target.value })} /></div>
+              <label className="col-span-2 flex items-center gap-2 text-sm font-semibold text-[#1f2a44]"><input type="checkbox" checked={Boolean(ledgerModal.active)} onChange={(e) => setLedgerModal({ ...ledgerModal, active: e.target.checked ? 1 : 0 })} /> Media aktif</label>
+            </div>
+            <ModalActions pending={pending} onCancel={() => setLedgerModal(null)} />
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/50 p-4" onClick={onClose}>
+      <div className="my-8 w-full max-w-xl rounded-2xl bg-[#fffdf8] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-lg font-extrabold text-[#1f2a44]">{title}</h3>
+          <button type="button" onClick={onClose} className="text-[#8d97ab] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ModalActions({ pending, onCancel }: { pending: boolean; onCancel: () => void }) {
+  return (
+    <div className="mt-5 flex justify-end gap-2">
+      <button type="button" onClick={onCancel} className="btn btn-ghost">Batal</button>
+      <button type="submit" className="btn btn-brand" disabled={pending}><Save className="h-4 w-4" /> {pending ? "Menyimpan…" : "Simpan"}</button>
+    </div>
+  );
+}
