@@ -693,8 +693,8 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
                 <p className="mt-1 italic" style={{ color: "#4b5670" }}>{p.description}</p>
                 <ul className="mt-1.5 space-y-0.5">
                   {list.map((it) => (
-                    <li key={it} className="flex gap-1" style={{ color: "#3d3830" }}>
-                      <span style={{ color: accent }}>✦</span>
+                    <li key={it} className="flex gap-1.5" style={{ color: "#3d3830" }}>
+                      <span className="mt-[3.5px] inline-block h-[4px] w-[4px] shrink-0 rotate-45" style={{ background: accent }} aria-hidden="true" />
                       <span>{it}</span>
                     </li>
                   ))}

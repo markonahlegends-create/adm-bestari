@@ -288,13 +288,8 @@ export default function IklanManager({
             <div className="grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
               {bPosters.map((p) => (
                 <div key={p.id} className="relative flex flex-col overflow-hidden rounded-2xl border-2 border-[#1f2a44]/10 bg-white">
-                  <div className="grid h-40 place-items-center bg-[#faf7f0] p-3">
-                    {p.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.image} alt={p.name || "Poster"} className="h-full w-full object-contain" />
-                    ) : (
-                      <span className="text-xs italic text-[#5f6a7d]">Belum ada gambar</span>
-                    )}
+                  <div className="flex h-40 shrink-0 items-center justify-center overflow-hidden bg-[#faf7f0] p-3">
+                    {p.image ? <PosterImg src={p.image} alt={p.name || "Poster"} /> : <span className="text-xs italic text-[#5f6a7d]">Belum ada gambar</span>}
                   </div>
                   <div className="flex flex-1 flex-col p-3">
                     <div className="flex items-start justify-between gap-2">
@@ -533,9 +528,8 @@ export default function IklanManager({
               <div><label className="label">Urutan tampil</label><input type="number" className="input" value={posterModal.sort ?? 0} onChange={(e) => setPosterModal({ ...posterModal, sort: Number(e.target.value) })} /></div>
               <label className="flex items-end gap-2 pb-2 text-sm font-semibold text-[#1f2a44]"><input type="checkbox" checked={Boolean(posterModal.active)} onChange={(e) => setPosterModal({ ...posterModal, active: e.target.checked ? 1 : 0 })} /> Aktifkan (tayang)</label>
               {posterModal.image && (
-                <div className="col-span-2 grid h-44 place-items-center rounded-xl bg-[#faf7f0] p-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={posterModal.image} alt="Pratinjau poster" className="h-full w-full object-contain" />
+                <div className="col-span-2 flex h-44 items-center justify-center overflow-hidden rounded-xl bg-[#faf7f0] p-3">
+                  <PosterImg src={posterModal.image} alt="Pratinjau poster" />
                 </div>
               )}
             </div>
@@ -544,6 +538,19 @@ export default function IklanManager({
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Pratinjau poster: bila berkas gambar tidak ada di aplikasi ini (mis. baru diunggah
+ *  di situs), tampilkan keterangan alih-alih ikon gambar rusak. */
+function PosterImg({ src, alt }: { src: string; alt: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) {
+    return <span className="px-2 text-center text-[11px] italic leading-snug text-[#5f6a7d]">Pratinjau tidak tersedia di aplikasi ini — berkas gambar ada di situs (folder /img).</span>;
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} className="max-h-full max-w-full object-contain" onError={() => setBroken(true)} />
   );
 }
 
