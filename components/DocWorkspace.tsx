@@ -15,7 +15,9 @@ import ContactPicker from "@/components/ContactPicker";
 import { Kop } from "@/components/docs/Kop";
 import { InvoiceSheet, ReceiptSheet, NotaSheet, DeliverySheet } from "@/components/docs/InvoiceSheet";
 import { LampiranSheet } from "@/components/docs/LampiranSheet";
+import { NataruLetterSheet, SlotCaptureSheet } from "@/components/docs/PenawaranNataruSheet";
 import { adaIklan, fotoList, pilihBukti, slotDariItem, slotList, labelTarif } from "@/lib/bukti-iklan";
+import { NATARU_HARGA_BAKU, nomorPenawaran, tujuanPenawaran } from "@/lib/penawaran-nataru";
 import { saveDocument, setDocumentStatus, deleteDocument, addPayment, deletePayment, convertDocument, duplicateDocument } from "@/app/actions/documents";
 
 interface Props {
@@ -114,6 +116,17 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
   });
   const supportsLampiran = kind !== "receipt" && kind !== "nota" && kind !== "delivery";
 
+  // ── Format penawaran Nataru (PAKET IKLAN 3 IN 1) — khusus dokumen penawaran.
+  //    Isi surat memakai naskah baku; nomor & tujuan diisi otomatis.
+  const nataruDidukung = kind === "quote";
+  const [formatNataru, setFormatNataru] = useState(nataruDidukung && String(doc.meta_parsed?.template ?? "") === "nataru");
+  const [nataruHarga, setNataruHarga] = useState(
+    Number(doc.meta_parsed?.nataru_harga ?? NATARU_HARGA_BAKU) || NATARU_HARGA_BAKU,
+  );
+  const [nataruKontak, setNataruKontak] = useState(String(doc.meta_parsed?.nataru_kontak ?? ""));
+  const [nataruEmail, setNataruEmail] = useState(String(doc.meta_parsed?.nataru_email ?? ""));
+  const showNataru = nataruDidukung && formatNataru;
+
   const contact = contacts.find((c) => c.id === contactId);
   const brandObj = brands[(brand as BrandKey) in brands ? (brand as BrandKey) : "bestari-kids"];
 
@@ -128,9 +141,20 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
     () => pilihBukti(brand, mitraLampiran, slotTagihan),
     [brand, mitraLampiran, slotTagihan],
   );
+  // Pada penawaran Nataru cukup satu halaman lampiran bukti (4 tangkapan layar),
+  // dipilih dari materi mitra; bila belum ada, pakai foto tayang yang tersedia.
+  const buktiNataru = useMemo(
+    () => (buktiOtomatis.length ? buktiOtomatis : fotoTersedia).slice(0, 4),
+    [buktiOtomatis, fotoTersedia],
+  );
   const lampiranList = useMemo(
-    () => (lampiranSel ? fotoTersedia.filter((f) => lampiranSel.includes(f.src)) : buktiOtomatis),
-    [lampiranSel, fotoTersedia, buktiOtomatis],
+    () =>
+      lampiranSel
+        ? fotoTersedia.filter((f) => lampiranSel.includes(f.src))
+        : showNataru
+          ? buktiNataru
+          : buktiOtomatis,
+    [lampiranSel, fotoTersedia, buktiOtomatis, buktiNataru, showNataru],
   );
   const lampiranOtomatis = lampiranSel === null;
   // Nama mitra berubah → tangkapan layar mengikuti mitra tersebut (pilihan otomatis).
@@ -148,7 +172,9 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
     });
   const jumlahSlot = slotList(brand).length;
   const slotMitra = useMemo(() => buktiOtomatis.map((f) => f.slot), [buktiOtomatis]);
-  const showLampiran = supportsLampiran && lampiranOn;
+  const showLampiran = supportsLampiran && (lampiranOn || showNataru);
+  const nomorNataru = nomorPenawaran(doc.doc_no, docDate, brand);
+  const tujuanNataru = tujuanPenawaran(contact);
   const lampiranPages = useMemo(() => {
     const chunks: typeof lampiranList[] = [];
     for (let i = 0; i < lampiranList.length; i += 4) chunks.push(lampiranList.slice(i, i + 4));
@@ -210,6 +236,14 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
     m.lampiran_mitra = mitraLampiran;
     if (lampiranList.length > 0) m.lampiran = lampiranList;
     else delete m.lampiran;
+    if (nataruDidukung) {
+      m.template = formatNataru ? "nataru" : "katalog";
+      m.nataru_harga = nataruHarga;
+      if (nataruKontak.trim()) m.nataru_kontak = nataruKontak.trim();
+      else delete m.nataru_kontak;
+      if (nataruEmail.trim()) m.nataru_email = nataruEmail.trim();
+      else delete m.nataru_email;
+    }
     return m;
   };
 
@@ -496,6 +530,81 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
             </div>
           </div>
 
+          {/* Format penawaran Nataru */}
+          {nataruDidukung && (
+            <div className="card mb-4 p-4">
+              <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">Format penawaran</h3>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {[
+                  { on: false, judul: "Penawaran standar", ket: "Tabel item + harga satuan" },
+                  { on: true, judul: "Nataru 3 in 1", ket: "Surat baku + lampiran bukti" },
+                ].map((opt) => (
+                  <button
+                    key={String(opt.on)}
+                    type="button"
+                    onClick={() => {
+                      setFormatNataru(opt.on);
+                      if (opt.on) setLampiranOn(true);
+                    }}
+                    className={`rounded-xl border-2 px-3 py-2.5 text-left transition ${
+                      formatNataru === opt.on
+                        ? "border-[#7d5c22] bg-[#f7f0dd] text-[#7d5c22]"
+                        : "border-[#1f2a44]/10 bg-white text-[#5b6478] hover:border-[#1f2a44]/25"
+                    }`}
+                  >
+                    <span className="block text-xs font-extrabold text-[#1f2a44]">{opt.judul}</span>
+                    <span className="mt-0.5 block text-[10px] font-medium leading-tight">{opt.ket}</span>
+                  </button>
+                ))}
+              </div>
+
+              {formatNataru && (
+                <div className="mt-3 space-y-2.5">
+                  <div className="rounded-lg border border-[#b08736]/40 bg-[#fbf8f1] px-3 py-2">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#7d5c22]">Nomor surat otomatis</p>
+                    <p className="text-sm font-extrabold tabular-nums text-[#14120f]">{nomorNataru}</p>
+                    <p className="text-[10px] leading-snug text-[#5b6478]">
+                      Diambil dari nomor dokumen {doc.doc_no || "(otomatis saat disimpan)"} — urut, kode penerbit, bulan, dan tahun
+                      mengikuti tanggal penawaran.
+                    </p>
+                  </div>
+                  <div>
+                    <label className="label">Tujuan penawaran (dari pelanggan terpilih)</label>
+                    <div className="rounded-lg border border-[#1f2a44]/10 bg-white px-3 py-2 text-xs font-bold text-[#1f2a44]">
+                      {tujuanNataru}
+                      {contact?.address || contact?.city ? (
+                        <span className="mt-0.5 block text-[10px] font-medium text-[#5b6478]">
+                          {Array.from(new Set([(contact?.address || "").trim(), (contact?.city || "").trim()].filter(Boolean))).join(", ")} · Di tempat
+                        </span>
+                      ) : (
+                        <span className="mt-0.5 block text-[10px] font-medium text-[#5b6478]">Pilih pelanggan pada kartu Informasi {meta.title}.</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="label">Harga paket (Rp)</label>
+                      <input type="number" className="input" value={nataruHarga} onChange={(e) => setNataruHarga(Number(e.target.value) || 0)} />
+                      <p className="mt-1 text-[10px] leading-snug text-[#5b6478]">Baku Rp{NATARU_HARGA_BAKU.toLocaleString("id-ID")} all in.</p>
+                    </div>
+                    <div>
+                      <label className="label">Kontak</label>
+                      <input className="input" value={nataruKontak} onChange={(e) => setNataruKontak(e.target.value)} placeholder={brandObj.phone || "0819-4993-5400"} />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="label">Email</label>
+                      <input className="input" value={nataruEmail} onChange={(e) => setNataruEmail(e.target.value)} placeholder={brandObj.email || "redaksi@swarabestari.id"} />
+                    </div>
+                  </div>
+                  <p className="rounded-lg bg-[#faf7f0] px-3 py-2 text-[10px] leading-snug text-[#5b6478]">
+                    Naskah penawaran (jenis iklan, durasi, harga, bonus) memakai <span className="font-bold text-[#1f2a44]">template baku</span> dan tidak
+                    diubah. Pratinjau menampilkan surat, lampiran bukti tayang, lalu tangkapan layar seluruh slot iklan.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Item */}
           <div className="card mb-4 p-4">
             <div className="mb-3 flex items-center justify-between">
@@ -732,7 +841,20 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
             <button type="button" onClick={() => window.print()} className="btn btn-outline btn-sm hidden lg:inline-flex"><Printer className="h-3.5 w-3.5" /> Cetak / Simpan PDF</button>
           </div>
           <div className="sheet-zoom mx-auto w-fit">
-            {kind === "receipt" ? (
+            {showNataru ? (
+              <NataruLetterSheet
+                brand={brandObj}
+                company={company}
+                contact={contact}
+                nomor={nomorNataru}
+                docNo={doc.doc_no}
+                docDate={docDate}
+                harga={nataruHarga}
+                kontak={nataruKontak}
+                email={nataruEmail}
+                lampiran={lampiranPages.length + 1}
+              />
+            ) : kind === "receipt" ? (
               <ReceiptSheet brand={brandObj} company={company} doc={previewDoc} contact={contact} />
             ) : kind === "nota" ? (
               <NotaSheet brand={brandObj} company={company} doc={previewDoc} contact={contact} />
@@ -765,6 +887,18 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
                   />
                 </div>
               ))}
+            {showNataru && (
+              <div className="mt-6 print:mt-0">
+                <SlotCaptureSheet
+                  brand={brandObj}
+                  company={company}
+                  nomor={nomorNataru}
+                  docDate={docDate}
+                  page={lampiranPages.length + 1}
+                  pages={lampiranPages.length + 1}
+                />
+              </div>
+            )}
           </div>
         </div>
       </div>
