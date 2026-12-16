@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { unwrap } from "@/lib/actionResult";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,7 +15,7 @@ import ContactPicker from "@/components/ContactPicker";
 import { Kop } from "@/components/docs/Kop";
 import { InvoiceSheet, ReceiptSheet, NotaSheet, DeliverySheet } from "@/components/docs/InvoiceSheet";
 import { LampiranSheet } from "@/components/docs/LampiranSheet";
-import { defaultLampiran, normalizeLampiran } from "@/lib/bukti-iklan";
+import { adaIklan, fotoList, pilihBukti, slotDariItem, slotList, labelTarif } from "@/lib/bukti-iklan";
 import { saveDocument, setDocumentStatus, deleteDocument, addPayment, deletePayment, convertDocument, duplicateDocument } from "@/app/actions/documents";
 
 interface Props {
@@ -91,26 +91,69 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
   const [payOpen, setPayOpen] = useState(false);
   const [payForm, setPayForm] = useState({ pay_date: new Date().toISOString().slice(0, 10), amount: 0, method: "Transfer Bank", account_code: "11020", reference: "", notes: "" });
 
-  // Lampiran bukti tayang: tangkapan layar mobile tiap posisi iklan.
-  const initialLampiran = normalizeLampiran(doc.meta_parsed?.lampiran, doc.brand || "bestari-kids");
+  // Lampiran bukti tayang: seluruh slot brand + screenshot milik mitra yang dituju.
+  // Default: aktif pada invoice yang memang memuat iklan (mitra punya bukti / item berupa slot).
+  const buktiAwal = pilihBukti(
+    doc.brand || "bestari-kids",
+    String(doc.meta_parsed?.lampiran_mitra ?? contacts.find((c) => c.id === doc.contact_id)?.name ?? ""),
+    slotDariItem(doc.brand, (doc.items_parsed || []).map((it) => it.description || "")),
+  );
+  const itemIklan = adaIklan((doc.items_parsed || []).map((it) => it.description || ""));
+  const defaultLampiranOn = kind === "invoice" ? (buktiAwal.length > 0 || itemIklan ? "1" : "0") : "0";
   const [lampiranOn, setLampiranOn] = useState(
-    kind === "invoice" ? String(doc.meta_parsed?.lampiran_on ?? "1") !== "0" : String(doc.meta_parsed?.lampiran_on ?? "") === "1",
+    String(doc.meta_parsed?.lampiran_on ?? defaultLampiranOn) === "1",
   );
-  const [lampiranSel, setLampiranSel] = useState<string[]>(initialLampiran.map((it) => it.src));
-  const [lampiranCaption, setLampiranCaption] = useState<Record<string, string>>(() =>
-    Object.fromEntries(initialLampiran.map((it) => [it.src, it.posisi])),
-  );
-  const lampiranCatalog = useMemo(() => defaultLampiran(brand), [brand]);
-  const lampiranList = lampiranCatalog
-    .filter((it) => lampiranSel.includes(it.src))
-    .map((it) => ({ ...it, posisi: (lampiranCaption[it.src] || it.posisi).trim() || it.posisi }));
-  const toggleLampiran = (src: string) =>
-    setLampiranSel((arr) => (arr.includes(src) ? arr.filter((s) => s !== src) : [...arr, src]));
+  const [lampiranMitra, setLampiranMitra] = useState(String(doc.meta_parsed?.lampiran_mitra ?? ""));
+  const [lampiranSel, setLampiranSel] = useState<string[] | null>(() => {
+    const saved = doc.meta_parsed?.lampiran;
+    if (Array.isArray(saved) && saved.length) {
+      const srcs = saved.map((row) => String((row as { src?: string } | null)?.src ?? "")).filter(Boolean);
+      if (srcs.length) return srcs;
+    }
+    return null; // null = otomatis mengikuti mitra & item tagihan
+  });
   const supportsLampiran = kind !== "receipt" && kind !== "nota" && kind !== "delivery";
-  const showLampiran = supportsLampiran && lampiranOn && lampiranList.length > 0;
 
   const contact = contacts.find((c) => c.id === contactId);
   const brandObj = brands[(brand as BrandKey) in brands ? (brand as BrandKey) : "bestari-kids"];
+
+  // ── Lampiran bukti tayang: mitra pada invoice menentukan screenshot yang dipakai.
+  const mitraLampiran = (lampiranMitra || contact?.name || "").trim();
+  const slotTagihan = useMemo(
+    () => slotDariItem(brand, items.map((it) => it.description || "")),
+    [brand, items],
+  );
+  const fotoTersedia = useMemo(() => fotoList(brand), [brand]);
+  const buktiOtomatis = useMemo(
+    () => pilihBukti(brand, mitraLampiran, slotTagihan),
+    [brand, mitraLampiran, slotTagihan],
+  );
+  const lampiranList = useMemo(
+    () => (lampiranSel ? fotoTersedia.filter((f) => lampiranSel.includes(f.src)) : buktiOtomatis),
+    [lampiranSel, fotoTersedia, buktiOtomatis],
+  );
+  const lampiranOtomatis = lampiranSel === null;
+  // Nama mitra berubah → tangkapan layar mengikuti mitra tersebut (pilihan otomatis).
+  const mitraSebelum = useRef(mitraLampiran);
+  useEffect(() => {
+    if (mitraSebelum.current !== mitraLampiran) {
+      mitraSebelum.current = mitraLampiran;
+      setLampiranSel(null);
+    }
+  }, [mitraLampiran]);
+  const toggleLampiran = (src: string) =>
+    setLampiranSel((prev) => {
+      const base = prev ?? buktiOtomatis.map((f) => f.src);
+      return base.includes(src) ? base.filter((s) => s !== src) : [...base, src];
+    });
+  const jumlahSlot = slotList(brand).length;
+  const slotMitra = useMemo(() => buktiOtomatis.map((f) => f.slot), [buktiOtomatis]);
+  const showLampiran = supportsLampiran && lampiranOn;
+  const lampiranPages = useMemo(() => {
+    const chunks: typeof lampiranList[] = [];
+    for (let i = 0; i < lampiranList.length; i += 4) chunks.push(lampiranList.slice(i, i + 4));
+    return chunks.length ? chunks : [[] as typeof lampiranList];
+  }, [lampiranList]);
 
   const totals = useMemo(() => {
     let sub = 0, disc = 0, tax = 0;
@@ -164,6 +207,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
       if (v !== "") m[k] = k === "tunai" ? Number(v) || 0 : v;
     }
     m.lampiran_on = lampiranOn ? "1" : "0";
+    m.lampiran_mitra = mitraLampiran;
     if (lampiranList.length > 0) m.lampiran = lampiranList;
     else delete m.lampiran;
     return m;
@@ -568,7 +612,8 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
                 <div className="min-w-0">
                   <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">Lampiran bukti tayang iklan</h3>
                   <p className="mt-1 text-[11px] leading-relaxed text-[#5b6478]">
-                    Menambah <span className="font-bold text-[#1f2a44]">1 halaman A4 berikutnya</span> berisi tangkapan layar ukuran mobile dari setiap posisi iklan, agar klien melihat iklannya benar-benar tayang.
+                    Halaman A4 tambahan: tangkapan layar ukuran mobile <span className="font-bold text-[#1f2a44]">atas nama mitra yang dituju</span>,
+                    plus daftar seluruh {jumlahSlot} slot iklan {brandObj.name}.
                   </p>
                 </div>
                 <label className="flex shrink-0 items-center gap-2 text-xs font-bold text-[#1f2a44]">
@@ -576,32 +621,78 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
                   Sertakan
                 </label>
               </div>
-              <div className={`mt-3 grid gap-2 sm:grid-cols-2 ${lampiranOn ? "" : "pointer-events-none opacity-40"}`}>
-                {lampiranCatalog.map((item) => {
-                  const on = lampiranSel.includes(item.src);
-                  return (
-                    <div key={item.src} className={`rounded-lg border p-2 ${on ? "border-[#a63d28]/40 bg-[#faf7f0]" : "border-[#1f2a44]/10"}`}>
-                      <label className="flex cursor-pointer items-start gap-2">
+
+              <div className={`mt-3 space-y-3 ${lampiranOn ? "" : "pointer-events-none opacity-40"}`}>
+                <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+                  <div>
+                    <label className="label">Atas nama mitra / pelanggan</label>
+                    <input
+                      className="input"
+                      value={lampiranMitra}
+                      onChange={(e) => setLampiranMitra(e.target.value)}
+                      placeholder={contact?.name || "Nama mitra pada invoice"}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLampiranSel(null)}
+                    className={`btn btn-sm ${lampiranOtomatis ? "btn-brand" : "btn-outline"}`}
+                    title="Pilih tangkapan layar sesuai nama mitra dan item tagihan"
+                  >
+                    Pilih otomatis
+                  </button>
+                </div>
+                <p className="text-[10px] leading-relaxed text-[#5b6478]">
+                  Dipakai: <span className="font-bold text-[#1f2a44]">{mitraLampiran || "belum diisi"}</span>
+                  {lampiranOtomatis ? " · dipilih otomatis" : " · dipilih manual"}
+                  {slotTagihan.length > 0 && (
+                    <> · slot dari item tagihan: <span className="font-semibold">{slotTagihan.map((s) => s.replace(/_/g, " ")).join(", ")}</span></>
+                  )}
+                  {slotMitra.length > 0 && <> · slot milik mitra: <span className="font-semibold">{slotMitra.map((s) => s.replace(/_/g, " ")).join(", ")}</span></>}
+                </p>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {fotoTersedia.map((item) => {
+                    const on = lampiranList.some((f) => f.src === item.src);
+                    return (
+                      <label
+                        key={item.src}
+                        className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2 ${on ? "border-[#a63d28]/40 bg-[#faf7f0]" : "border-[#1f2a44]/10"}`}
+                      >
                         <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#a63d28]" checked={on} onChange={() => toggleLampiran(item.src)} />
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={item.src} alt={`Pratinjau tangkapan layar ${item.posisi}`} className={`h-[68px] w-[32px] shrink-0 rounded border border-[#1f2a44]/15 bg-white object-cover object-top ${on ? "" : "grayscale"}`} />
+                        <img
+                          src={item.src}
+                          alt={`Pratinjau tangkapan layar ${item.posisi}`}
+                          className={`h-[68px] w-[32px] shrink-0 rounded border border-[#1f2a44]/15 bg-white object-cover object-top ${on ? "" : "grayscale"}`}
+                        />
                         <span className="min-w-0 flex-1">
                           <span className="block text-[11px] font-bold leading-tight text-[#1f2a44]">{item.posisi}</span>
-                          <span className="mt-0.5 block text-[10px] text-[#5b6478]">Slot {item.ukuran} · {item.slot}</span>
+                          <span className="mt-0.5 block text-[10px] text-[#5b6478]">{item.slot} · {item.ukuran}</span>
+                          <span className="mt-0.5 block text-[10px] font-semibold text-[#a63d28]">Materi: {item.mitra}</span>
                         </span>
                       </label>
-                      <input
-                        className="input mt-1.5 !py-1 text-[11px]"
-                        value={lampiranCaption[item.src] ?? ""}
-                        onChange={(e) => setLampiranCaption((prev) => ({ ...prev, [item.src]: e.target.value }))}
-                        placeholder="Keterangan posisi"
-                      />
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
+
+                {fotoTersedia.length === 0 && (
+                  <p className="rounded-lg bg-[#faf7f0] p-3 text-[11px] text-[#5b6478]">Belum ada tangkapan layar untuk brand ini.</p>
+                )}
+
+                <div className="rounded-lg bg-[#faf7f0] p-2 text-[10px] leading-relaxed text-[#5b6478]">
+                  <p className="font-bold text-[#1f2a44]">Daftar {jumlahSlot} slot yang dicetak di lampiran</p>
+                  <p className="mt-1 grid gap-x-3 gap-y-0.5 sm:grid-cols-2">
+                    {slotList(brand).map((sl) => (
+                      <span key={sl.slot} className={slotMitra.includes(sl.slot) ? "font-bold text-[#a63d28]" : ""}>
+                        {sl.slot.replace(/_/g, " ")} · {sl.ukuran} · {labelTarif(sl.tarif)}
+                      </span>
+                    ))}
+                  </p>
+                </div>
               </div>
               <p className="mt-2 text-[10px] italic text-[#5b6478]">
-                Gambar diambil dari tampilan ponsel situs {brandObj.name}. Hilangkan centang pada posisi yang tidak ditagihkan.
+                Simpan dokumen agar pilihan tersimpan. Nama mitra menentukan tangkapan layar yang dipakai; slot tanpa bukti tetap terdaftar di tabel lampiran.
               </p>
             </div>
           )}
@@ -658,17 +749,22 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
                 dueLabel={kind === "quote" || kind === "po" ? "Berlaku s.d." : "Jatuh tempo"}
               />
             )}
-            {showLampiran && (
-              <div className="mt-6 print:mt-0">
-                <LampiranSheet
-                  brand={brandObj}
-                  company={company}
-                  docNo={previewDoc.doc_no}
-                  docDate={docDate}
-                  items={lampiranList}
-                />
-              </div>
-            )}
+            {showLampiran &&
+              lampiranPages.map((pageItems, idx) => (
+                <div key={`lampiran-${idx}`} className="mt-6 print:mt-0">
+                  <LampiranSheet
+                    brand={brandObj}
+                    company={company}
+                    docNo={previewDoc.doc_no}
+                    docDate={docDate}
+                    mitra={mitraLampiran}
+                    items={pageItems}
+                    page={idx + 1}
+                    pages={lampiranPages.length}
+                    showTabel={idx === lampiranPages.length - 1}
+                  />
+                </div>
+              ))}
           </div>
         </div>
       </div>
