@@ -647,19 +647,32 @@ export async function ensureSlotCatalog(): Promise<void> {
 //  Bestari (carousel beranda, setelah Kronik).
 // ─────────────────────────────────────────────────────────────
 export async function ensurePosterTable(): Promise<void> {
-  await run(
-    `CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.poster_ads (
-      id SERIAL PRIMARY KEY,
-      brand TEXT NOT NULL DEFAULT 'swara-bestari',
-      name TEXT NOT NULL DEFAULT '',
-      image TEXT NOT NULL DEFAULT '',
-      href TEXT NOT NULL DEFAULT '',
-      active INTEGER NOT NULL DEFAULT 1,
-      sort INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT ''
-    )`
+  // Tabel mungkin sudah dibuat oleh pemilik basis data (mis. lewat SQL editor),
+  // sedangkan role aplikasi tidak berhak menjalankan DDL indeks di atasnya.
+  // Jadi: lewati DDL bila tabel sudah ada, dan jangan pernah gagalkan boot
+  // karenanya — tabel hanya diperlukan oleh tab Poster Carousel.
+  const exists = await get<{ n: number }>(
+    "SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = ? AND table_name = 'poster_ads'",
+    DB_SCHEMA
   );
-  await run(`CREATE INDEX IF NOT EXISTS idx_poster_ads_brand ON ${DB_SCHEMA}.poster_ads(brand, sort)`);
+  if (Number(exists?.n ?? 0) > 0) return;
+  try {
+    await run(
+      `CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.poster_ads (
+        id SERIAL PRIMARY KEY,
+        brand TEXT NOT NULL DEFAULT 'swara-bestari',
+        name TEXT NOT NULL DEFAULT '',
+        image TEXT NOT NULL DEFAULT '',
+        href TEXT NOT NULL DEFAULT '',
+        active INTEGER NOT NULL DEFAULT 1,
+        sort INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT ''
+      )`
+    );
+    await run(`CREATE INDEX IF NOT EXISTS idx_poster_ads_brand ON ${DB_SCHEMA}.poster_ads(brand, sort)`);
+  } catch (e) {
+    console.warn("[seed] poster_ads belum dapat disiapkan:", e instanceof Error ? e.message : e);
+  }
 }
 
 export async function ensurePosterCatalog(): Promise<void> {
