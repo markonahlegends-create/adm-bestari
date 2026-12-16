@@ -1,7 +1,7 @@
 import Link from "next/link";
 import PageTop from "@/components/PageTop";
 import FilterBar from "@/components/FilterBar";
-import { PageHeader, EmptyState } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
 import { listDocuments } from "@/lib/queries";
 import { formatRp, formatDateShort, docStatusLabel, docStatusClass } from "@/lib/format";
 import { brandLabel } from "@/lib/brands";
@@ -25,15 +25,11 @@ export async function DocListPage({ cfg, searchParams }: { cfg: DocListConfig; s
     <>
       <PageTop title={cfg.title} subtitle={cfg.desc} />
       <main className="flex-1 p-4 lg:p-7">
-        <PageHeader
-          title={cfg.title}
-          desc={cfg.desc}
-          actions={
-            <Link href={`${cfg.base}/baru`} className="btn btn-brand btn-sm">
-              <Plus className="h-4 w-4" /> {cfg.newLabel}
-            </Link>
-          }
-        />
+        <div className="no-print mb-5 flex flex-wrap items-center justify-end gap-3">
+          <Link href={`${cfg.base}/baru`} className="btn btn-brand btn-sm">
+            <Plus className="h-4 w-4" /> {cfg.newLabel}
+          </Link>
+        </div>
         <FilterBar
           searchPlaceholder="Cari nomor, perihal, pelanggan…"
           fields={[

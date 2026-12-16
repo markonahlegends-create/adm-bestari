@@ -1,14 +1,18 @@
 import { getCompany, getBrands, listContacts, listProducts, listAccounts, listDocuments, getDocument } from "@/lib/queries";
 import { all } from "@/lib/db";
-import type { InvoiceItem } from "@/lib/types";
+import type { InvoiceItem, AdSlotRow, PackageRow } from "@/lib/types";
 
 export async function loadWorkspaceData() {
-  const company = await getCompany();
-  const brands = await getBrands();
-  const contacts = await listContacts();
-  const products = await listProducts();
-  const accounts = await listAccounts();
-  return { company, brands, contacts, products, accounts };
+  const [company, brands, contacts, products, accounts, slots, packages] = await Promise.all([
+    getCompany(),
+    getBrands(),
+    listContacts(),
+    listProducts(),
+    listAccounts(),
+    all<AdSlotRow>("SELECT * FROM ad_slots WHERE active = 1 ORDER BY brand, sort, id"),
+    all<PackageRow>("SELECT * FROM packages WHERE active = 1 ORDER BY brand, sort, id"),
+  ]);
+  return { company, brands, contacts, products, accounts, slots, packages };
 }
 
 export async function loadDocPage(id: number) {

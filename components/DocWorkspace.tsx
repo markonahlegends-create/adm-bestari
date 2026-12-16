@@ -8,7 +8,7 @@ import {
   Plus, Trash2, Printer, Save, ChevronLeft, CheckCircle2, Send, XCircle, Copy,
   FileText, ReceiptText, Truck, ClipboardList, Wallet, ArrowRightLeft, CreditCard, Banknote, Eye, PenLine,
 } from "lucide-react";
-import type { Brand, BrandKey, Company, Contact, Product, Account, DocumentRow, InvoiceItem } from "@/lib/types";
+import type { Brand, BrandKey, Company, Contact, Product, Account, DocumentRow, InvoiceItem, AdSlotRow, PackageRow } from "@/lib/types";
 import { formatRp, formatNumber, formatDateShort, docStatusLabel, docStatusClass, terbilang } from "@/lib/format";
 import { addDays } from "@/lib/dates";
 import ContactPicker from "@/components/ContactPicker";
@@ -25,6 +25,8 @@ interface Props {
   products: Product[];
   accounts: Account[];
   payments: { id: number; pay_date: string; amount: number; method: string; account_code: string; reference: string; notes: string }[];
+  slots?: AdSlotRow[];
+  packages?: PackageRow[];
   isNew?: boolean;
 }
 
@@ -51,7 +53,7 @@ const STATUS_BTN: Record<string, { label: string; icon: React.ComponentType<{ cl
   diterima: { label: "Diterima", icon: CheckCircle2, tone: "btn-brand" },
 };
 
-export default function DocWorkspace({ kind, doc, brands, company, contacts, products, accounts, payments, isNew }: Props) {
+export default function DocWorkspace({ kind, doc, brands, company, contacts, products, accounts, payments, slots = [], packages = [], isNew }: Props) {
   const meta = KIND_META[kind];
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -109,6 +111,31 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
     const p = products.find((x) => String(x.id) === productId);
     if (!p) return;
     setItem(i, { description: p.name, qty: 1, unit: p.unit, price: p.price, product_id: p.id, tax_rate: p.taxable ? 11 : 0, discount: 0 });
+  };
+
+  // Slot iklan & paket kemitraan milik brand terpilih (dipakai picker di kartu item).
+  const brandSlots = slots.filter((sl) => sl.brand === brand);
+  const brandPackages = packages.filter((pk) => pk.brand === brand);
+  const pickCatalog = (i: number, value: string) => {
+    const [type, rawId] = value.split(":");
+    if (type === "slot") {
+      const sl = slots.find((x) => String(x.id) === rawId);
+      if (!sl) return;
+      setItem(i, {
+        description: `Iklan ${sl.name} (${sl.size || sl.placement})${sl.rate > 0 ? "" : " — hubungi tim iklan"}`,
+        qty: 1,
+        unit: sl.rate > 0 ? "bulan" : "kesepakatan",
+        price: sl.rate,
+        discount: 0,
+        tax_rate: sl.rate > 0 ? 11 : 0,
+        product_id: null,
+        account_code: "41100",
+      });
+    } else if (type === "pkg") {
+      const pk = packages.find((x) => String(x.id) === rawId);
+      if (!pk) return;
+      setItem(i, { description: `Paket ${pk.name} — ${pk.tier}`, qty: 1, unit: "paket", price: pk.price, discount: 0, tax_rate: 11, product_id: null, account_code: "41200" });
+    }
   };
 
   const buildMeta = () => {
@@ -199,14 +226,14 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
   return (
     <>
       {/* Toolbar */}
-      <div className="no-print sticky top-0 z-40 border-b border-[#1f2a44]/10 bg-[#fbf7f0]/95 backdrop-blur">
+      <div className="no-print sticky top-0 z-40 border-b border-[#1f2a44]/10 bg-[#fbf7f0]">
         <div className="flex flex-wrap items-center gap-2 px-4 py-3 lg:px-7">
           <Link href={meta.base} className="btn btn-ghost btn-sm">
             <ChevronLeft className="h-4 w-4" /> {meta.title}
           </Link>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-extrabold text-[#1f2a44]">
-              {doc.doc_no || "Dokumen baru"} {title ? <span className="font-medium text-[#6b7488]">· {title}</span> : null}
+              {doc.doc_no || "Dokumen baru"} {title ? <span className="font-medium text-[#5b6478]">· {title}</span> : null}
             </p>
             <div className="mt-0.5 flex items-center gap-2">
               <span className={`badge ${docStatusClass(status)}`}>{docStatusLabel(status)}</span>
@@ -294,7 +321,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
 
           {/* Info dokumen */}
           <div className="card mb-4 p-4">
-            <h3 className="mb-3 text-xs font-extrabold uppercase tracking-[0.14em] text-[#6b7488]">Informasi {meta.title}</h3>
+            <h3 className="mb-3 text-xs font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">Informasi {meta.title}</h3>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
                 <label className="label">Kop / Brand</label>
@@ -305,11 +332,11 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
                       type="button"
                       onClick={() => setBrand(k)}
                       className={`rounded-xl border-2 px-3 py-2 text-left text-xs font-bold transition ${
-                        brand === k ? (k === "bestari-kids" ? "border-[#a63d28] bg-[#faf0eb] text-[#a63d28]" : "border-[#b08736] bg-[#f7f0dd] text-[#8e6a2a]") : "border-[#1f2a44]/10 bg-white text-[#5b6478] hover:border-[#1f2a44]/25"
+                        brand === k ? (k === "bestari-kids" ? "border-[#a63d28] bg-[#faf0eb] text-[#a63d28]" : "border-[#b08736] bg-[#f7f0dd] text-[#7d5c22]") : "border-[#1f2a44]/10 bg-white text-[#5b6478] hover:border-[#1f2a44]/25"
                       }`}
                     >
                       {brands[k].name}
-                      <span className="block text-[10px] font-medium opacity-70">{brands[k].tagline}</span>
+                      <span className="block text-[10px] font-medium">{brands[k].tagline}</span>
                     </button>
                   ))}
                 </div>
@@ -405,7 +432,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
           {/* Item */}
           <div className="card mb-4 p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#6b7488]">Item {kind === "delivery" ? "barang" : ""}</h3>
+              <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">Item {kind === "delivery" ? "barang" : ""}</h3>
               <button type="button" onClick={addItem} className="btn btn-outline btn-sm"><Plus className="h-3.5 w-3.5" /> Tambah item</button>
             </div>
             <div className="space-y-3">
@@ -424,6 +451,27 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
                     <select className="select mt-1.5 !py-1.5 text-xs" value="" onChange={(e) => pickProduct(i, e.target.value)}>
                       <option value="">▾ Pilih dari daftar produk/layanan…</option>
                       {products.map((p) => (<option key={p.id} value={p.id}>{p.name} — {formatRp(p.price)}</option>))}
+                    </select>
+                  )}
+                  {(brandSlots.length > 0 || brandPackages.length > 0) && (
+                    <select className="select mt-1.5 !py-1.5 text-xs" value="" onChange={(e) => pickCatalog(i, e.target.value)}>
+                      <option value="">▾ Pilih slot iklan / paket kemitraan {brandObj.name}…</option>
+                      {brandSlots.length > 0 && (
+                        <optgroup label="Slot iklan">
+                          {brandSlots.map((sl) => (
+                            <option key={`slot-${sl.id}`} value={`slot:${sl.id}`}>
+                              {sl.name} ({sl.size || sl.placement}) — {sl.rate > 0 ? `${formatRp(sl.rate)} ${sl.unit}` : "hubungi tim iklan"}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {brandPackages.length > 0 && (
+                        <optgroup label="Paket kemitraan">
+                          {brandPackages.map((pk) => (
+                            <option key={`pkg-${pk.id}`} value={`pkg:${pk.id}`}>{pk.name} — {pk.tier} · {formatRp(pk.price)} {pk.period}</option>
+                          ))}
+                        </optgroup>
+                      )}
                     </select>
                   )}
                   <div className="mt-2 grid grid-cols-5 gap-2">
@@ -470,7 +518,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
               {totals.disc > 0 && <div className="flex justify-between text-[#5b6478]"><span>Diskon</span><span className="tabular-nums font-semibold">− {formatRp(totals.disc)}</span></div>}
               {totals.tax > 0 && <div className="flex justify-between text-[#5b6478]"><span>PPN</span><span className="tabular-nums font-semibold">{formatRp(totals.tax)}</span></div>}
               <div className="flex justify-between border-t border-[#1f2a44]/10 pt-1.5 text-base font-extrabold text-[#1f2a44]"><span>Total</span><span className="tabular-nums">{formatRp(totals.total)}</span></div>
-              <p className="text-[11px] italic text-[#6b7488]">{terbilang(totals.total)}</p>
+              <p className="text-[11px] italic text-[#5b6478]">{terbilang(totals.total)}</p>
             </div>
           </div>
 
@@ -493,13 +541,13 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
           {/* Riwayat pembayaran */}
           {payments.length > 0 && (
             <div className="card mb-4 p-4">
-              <h3 className="mb-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#6b7488]">Riwayat pembayaran</h3>
+              <h3 className="mb-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">Riwayat pembayaran</h3>
               <div className="space-y-2">
                 {payments.map((p) => (
                   <div key={p.id} className="flex items-center justify-between gap-2 rounded-lg bg-[#faf7f0] px-3 py-2 text-xs">
                     <div>
                       <p className="font-bold text-[#1f2a44]">{formatRp(p.amount)} · {p.method}</p>
-                      <p className="text-[#6b7488]">{formatDateShort(p.pay_date)} · akun {p.account_code} {p.reference ? `· ${p.reference}` : ""}</p>
+                      <p className="text-[#5b6478]">{formatDateShort(p.pay_date)} · akun {p.account_code} {p.reference ? `· ${p.reference}` : ""}</p>
                     </div>
                     <button type="button" onClick={() => startTransition(async () => { await unwrap(deletePayment(p.id)); router.refresh(); })} className="text-rose-500 hover:text-rose-700" title="Hapus pembayaran">
                       <Trash2 className="h-3.5 w-3.5" />
@@ -519,7 +567,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
         {/* ── PANEL PRATINJAU ──────────────────────────── */}
         <div className={`print-area bg-[#e9e3d6] p-3 lg:p-6 ${tab === "edit" ? "hidden lg:block print:block" : ""}`}>
           <div className="no-print mb-3 flex items-center justify-between">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#6b7488]">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#5b6478]">
               Pratinjau dokumen · A4 · <span className="text-[#a63d28]">{brandObj.name}</span>
             </p>
             <button type="button" onClick={() => window.print()} className="btn btn-outline btn-sm hidden lg:inline-flex"><Printer className="h-3.5 w-3.5" /> Cetak / Simpan PDF</button>
@@ -551,7 +599,7 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
         <div className="no-print fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={() => setPayOpen(false)}>
           <div className="w-full max-w-md rounded-2xl bg-[#fffdf8] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-lg font-extrabold text-[#1f2a44]">Catat Pembayaran</h3>
-            <p className="mt-0.5 text-xs text-[#6b7488]">{doc.doc_no} · sisa tagihan {formatRp(outstanding)}</p>
+            <p className="mt-0.5 text-xs text-[#5b6478]">{doc.doc_no} · sisa tagihan {formatRp(outstanding)}</p>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div>
                 <label className="label">Tanggal bayar</label>

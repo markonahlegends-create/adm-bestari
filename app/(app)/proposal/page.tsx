@@ -21,9 +21,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
     <>
       <PageTop title="Proposal Penawaran" subtitle="Proposal kerja sama ber-kop brand dengan peta penempatan slot iklan situs" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader
+        <PageHeader hideTitle
           title="Proposal Penawaran"
-          desc="Susunan proposal 5 halaman: profil media, peta visual slot iklan (wireframe halaman asli), tabel tarif, paket kemitraan, rincian penawaran, dan lembar persetujuan."
+          desc="Susunan proposal 5–6 halaman: profil media, peta visual slot iklan (wireframe halaman asli), tabel tarif, paket kemitraan, halaman paket momen (bila ditawarkan), rincian penawaran, dan lembar persetujuan."
           actions={<Link href="/proposal/baru" className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Buat Proposal</Link>}
         />
 
@@ -36,11 +36,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
 
         <div className="grid gap-3.5 md:grid-cols-2">
           {(["bestari-kids", "swara-bestari"] as const).map((b) => (
-            <Link key={b} href={`/proposal/baru?brand=${b}`} className={`group relative overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-sm transition hover:-translate-y-0.5 ${b === "bestari-kids" ? "from-[#a63d28] via-[#c66b4f] to-[#e3a72f]" : "from-[#14120f] via-[#3a3020] to-[#b08736]"}`}>
+            <Link key={b} href={`/proposal/baru?brand=${b}`} className={`group relative overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-sm transition hover:-translate-y-0.5 ${b === "bestari-kids" ? "from-[#8f321f] via-[#a8641c] to-[#9c5f20]" : "from-[#14120f] via-[#3a3020] to-[#7d5c22]"}`}>
               <div className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-white/10 blur-2xl" />
-              <p className="relative text-[10px] font-extrabold uppercase tracking-[0.2em] opacity-80">Template proposal</p>
+              <p className="relative text-[10px] font-extrabold uppercase tracking-[0.2em]">Template proposal</p>
               <p className={`relative mt-1 text-lg font-extrabold ${b === "bestari-kids" ? "font-bk-display" : "font-sb-display"}`}>Proposal {brandLabel(b)}</p>
-              <p className="relative mt-1 max-w-[320px] text-[11px] leading-snug opacity-85">
+              <p className="relative mt-1 max-w-[320px] text-[11px] leading-snug">
                 {b === "bestari-kids" ? "Peta slot: beranda, halaman karya, galeri, dan ruang redaksi majalah anak." : "Peta slot: halaman depan, artikel, billboard, skyscraper, dan Mata Surat."}
               </p>
               <span className="relative mt-3 inline-flex items-center gap-1 text-xs font-bold"><Plus className="h-3.5 w-3.5" /> Buat proposal baru <ArrowUpRight className="h-3.5 w-3.5" /></span>

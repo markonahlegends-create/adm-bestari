@@ -112,10 +112,10 @@ export default function LetterEditor({ letter, brands, company, isNew, contacts 
 
   return (
     <>
-      <div className="no-print sticky top-0 z-40 flex flex-wrap items-center gap-2 border-b border-[#1f2a44]/10 bg-[#fbf7f0]/95 px-4 py-3 backdrop-blur lg:px-7">
+      <div className="no-print sticky top-0 z-40 flex flex-wrap items-center gap-2 border-b border-[#1f2a44]/10 bg-[#fbf7f0] px-4 py-3 lg:px-7">
         <Link href="/surat" className="btn btn-ghost btn-sm"><ChevronLeft className="h-4 w-4" /> Surat-Menyurat</Link>
         <p className="min-w-0 flex-1 truncate text-sm font-extrabold text-[#1f2a44]">
-          {form.letter_no || "Surat baru"} {form.subject ? <span className="font-medium text-[#6b7488]">· {form.subject}</span> : null}
+          {form.letter_no || "Surat baru"} {form.subject ? <span className="font-medium text-[#5b6478]">· {form.subject}</span> : null}
         </p>
         {form.id ? <button type="button" onClick={remove} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /> Hapus</button> : null}
         <button type="button" onClick={save} disabled={pending} className="btn btn-brand btn-sm"><Save className="h-4 w-4" /> {pending ? "Menyimpan…" : isNew ? "Simpan & Pratinjau" : "Simpan perubahan"}</button>
@@ -127,12 +127,12 @@ export default function LetterEditor({ letter, brands, company, isNew, contacts 
         {/* Form */}
         <div className="no-print border-r border-[#1f2a44]/8 p-4 lg:p-6">
           <div className="card mb-4 p-4">
-            <h3 className="mb-3 text-xs font-extrabold uppercase tracking-[0.14em] text-[#6b7488]">Pilih Kop Surat</h3>
+            <h3 className="mb-3 text-xs font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">Pilih Kop Surat</h3>
             <div className="grid grid-cols-2 gap-2.5">
               {(["bestari-kids", "swara-bestari"] as BrandKey[]).map((k) => (
                 <button key={k} type="button" onClick={() => set({ brand: k })} className={`rounded-xl border-2 p-3 text-left transition ${form.brand === k ? (k === "bestari-kids" ? "border-[#a63d28] bg-[#faf0eb]" : "border-[#b08736] bg-[#f7f0dd]") : "border-[#1f2a44]/10 bg-white hover:border-[#1f2a44]/25"}`}>
-                  <p className={`text-sm font-extrabold ${k === "bestari-kids" ? "font-bk-display text-[#a63d28]" : "font-sb-display text-[#8e6a2a]"}`}>{brands[k].name}</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-[#6b7488]">{brands[k].tagline}</p>
+                  <p className={`text-sm font-extrabold ${k === "bestari-kids" ? "font-bk-display text-[#a63d28]" : "font-sb-display text-[#7d5c22]"}`}>{brands[k].name}</p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-[#5b6478]">{brands[k].tagline}</p>
                 </button>
               ))}
             </div>
@@ -210,7 +210,7 @@ export default function LetterEditor({ letter, brands, company, isNew, contacts 
         {/* Pratinjau langsung */}
         <div className="print-area bg-[#e9e3d6] p-3 lg:p-6">
           <div className="no-print mb-3 flex items-center justify-between">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#6b7488]">Pratinjau kop · {brand.name}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#5b6478]">Pratinjau kop · {brand.name}</p>
           </div>
           <div className="sheet-zoom mx-auto w-fit">
             <LetterSheet

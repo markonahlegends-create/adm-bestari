@@ -21,7 +21,7 @@ export default async function Page() {
     <>
       <PageTop title="Data & Cadangan" subtitle="Ekspor backup database, ringkasan tabel, dan jejak aktivitas" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader title="Data & Cadangan" desc="Unduh seluruh data dalam format JSON untuk arsip atau migrasi. Backup hanya tersedia bagi Super Admin." />
+        <PageHeader hideTitle title="Data & Cadangan" desc="Unduh seluruh data dalam format JSON untuk arsip atau migrasi. Backup hanya tersedia bagi Super Admin." />
 
         {!isSuper && (
           <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
@@ -46,7 +46,7 @@ export default async function Page() {
             <div className="grid grid-cols-2 gap-px overflow-hidden rounded-b-[--radius] bg-[#1f2a44]/8 sm:grid-cols-3">
               {counts.map((c) => (
                 <div key={c.name} className="bg-white px-4 py-3">
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#8d97ab]">{c.name}</p>
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#5f6a7d]">{c.name}</p>
                   <p className="text-lg font-extrabold text-[#1f2a44]">{c.count.toLocaleString("id-ID")}</p>
                 </div>
               ))}
@@ -60,13 +60,13 @@ export default async function Page() {
                 <tbody>
                   {logs.map((l) => (
                     <tr key={l.id}>
-                      <td className="whitespace-nowrap text-[11px] text-[#8d97ab]">{l.created_at?.replace("T", " ").slice(0, 16)}</td>
+                      <td className="whitespace-nowrap text-[11px] text-[#5f6a7d]">{l.created_at?.replace("T", " ").slice(0, 16)}</td>
                       <td className="text-xs font-bold">{l.username}</td>
                       <td className="text-xs">{l.action}</td>
-                      <td className="max-w-[180px] truncate text-[11px] text-[#6b7488]">{l.detail}</td>
+                      <td className="max-w-[180px] truncate text-[11px] text-[#5b6478]">{l.detail}</td>
                     </tr>
                   ))}
-                  {logs.length === 0 && <tr><td colSpan={4} className="text-center text-xs italic text-[#8d97ab]">Belum ada aktivitas.</td></tr>}
+                  {logs.length === 0 && <tr><td colSpan={4} className="text-center text-xs italic text-[#5f6a7d]">Belum ada aktivitas.</td></tr>}
                 </tbody>
               </table>
             </div>

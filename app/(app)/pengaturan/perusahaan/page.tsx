@@ -17,7 +17,7 @@ export default async function Page() {
     <>
       <PageTop title="Profil Perusahaan" subtitle="Data badan usaha, rekening bank, dan penomoran dokumen" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader title="Profil Perusahaan" desc="Data ini tampil di kop, footer dokumen, laporan, dan sebagai entitas induk kedua brand." />
+        <PageHeader hideTitle title="Profil Perusahaan" desc="Data ini tampil di kop, footer dokumen, laporan, dan sebagai entitas induk kedua brand." />
 
         {!isSuper && (
           <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
@@ -28,7 +28,7 @@ export default async function Page() {
 
         <form action={saveCompany} className="space-y-5">
           <fieldset disabled={!isSuper} className="space-y-5">
-            <SectionCard title="Identitas Badan Usaha" desc="Nama, legalitas, dan kontak resmi" className="[&_input]:disabled:bg-[#f4f1ea] [&_input]:disabled:text-[#6b7488]">
+            <SectionCard title="Identitas Badan Usaha" desc="Nama, legalitas, dan kontak resmi" className="[&_input]:disabled:bg-[#f4f1ea] [&_input]:disabled:text-[#5b6478]">
               <div className="grid gap-4 p-5 sm:grid-cols-2">
                 <div><label className="label">Nama perusahaan</label><input name="name" defaultValue={company.name} className="input" required /></div>
                 <div><label className="label">Nama legal (PT/CV)</label><input name="legal_name" defaultValue={company.legal_name} className="input" placeholder="mis. PT Bestari Media Nusantara" /></div>
@@ -76,9 +76,9 @@ export default async function Page() {
         </form>
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="card flex items-center gap-3 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#1f2a44]/8 text-[#1f2a44]"><Building2 className="h-5 w-5" /></span><div><p className="text-xs font-bold uppercase tracking-wider text-[#8d97ab]">Entitas</p><p className="text-sm font-extrabold text-[#1f2a44]">{company.name}</p></div></div>
-          <div className="card flex items-center gap-3 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#1f2a44]/8 text-[#1f2a44]"><Landmark className="h-5 w-5" /></span><div><p className="text-xs font-bold uppercase tracking-wider text-[#8d97ab]">Rekening utama</p><p className="text-sm font-extrabold text-[#1f2a44]">{company.bank_name} {company.bank_account}</p></div></div>
-          <div className="card flex items-center gap-3 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#1f2a44]/8 text-[#1f2a44]"><Hash className="h-5 w-5" /></span><div><p className="text-xs font-bold uppercase tracking-wider text-[#8d97ab]">Prefix invoice</p><p className="text-sm font-extrabold text-[#1f2a44]">{company.invoice_prefix}-{new Date().getFullYear()}-0001</p></div></div>
+          <div className="card flex items-center gap-3 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#1f2a44]/8 text-[#1f2a44]"><Building2 className="h-5 w-5" /></span><div><p className="text-xs font-bold uppercase tracking-wider text-[#5f6a7d]">Entitas</p><p className="text-sm font-extrabold text-[#1f2a44]">{company.name}</p></div></div>
+          <div className="card flex items-center gap-3 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#1f2a44]/8 text-[#1f2a44]"><Landmark className="h-5 w-5" /></span><div><p className="text-xs font-bold uppercase tracking-wider text-[#5f6a7d]">Rekening utama</p><p className="text-sm font-extrabold text-[#1f2a44]">{company.bank_name} {company.bank_account}</p></div></div>
+          <div className="card flex items-center gap-3 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#1f2a44]/8 text-[#1f2a44]"><Hash className="h-5 w-5" /></span><div><p className="text-xs font-bold uppercase tracking-wider text-[#5f6a7d]">Prefix invoice</p><p className="text-sm font-extrabold text-[#1f2a44]">{company.invoice_prefix}-{new Date().getFullYear()}-0001</p></div></div>
         </div>
       </main>
     </>

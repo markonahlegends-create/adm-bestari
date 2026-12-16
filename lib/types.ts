@@ -244,6 +244,17 @@ export interface PackageRow {
   moment_detail?: string;
 }
 
+export interface PosterAdRow {
+  id: number;
+  brand: BrandKey;
+  name: string;
+  image: string;
+  href: string;
+  active: number;
+  sort: number;
+  created_at?: string;
+}
+
 export interface AdDealRow {
   id: number;
   deal_no: string;

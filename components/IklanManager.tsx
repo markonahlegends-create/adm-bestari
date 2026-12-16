@@ -3,15 +3,16 @@
 import { useState, useTransition } from "react";
 import { unwrap } from "@/lib/actionResult";
 import { useRouter } from "next/navigation";
-import { Plus, Pencil, Trash2, X, Save, LayoutTemplate, Package as PackageIcon, Handshake, Newspaper, Sparkles } from "lucide-react";
-import type { AdSlotRow, PackageRow, AdDealRow, LedgerRow, Contact } from "@/lib/types";
+import { Plus, Pencil, Trash2, X, Save, LayoutTemplate, Package as PackageIcon, Handshake, Newspaper, Sparkles, Images } from "lucide-react";
+import type { AdSlotRow, PackageRow, AdDealRow, LedgerRow, Contact, PosterAdRow } from "@/lib/types";
 import { formatRp, formatDateShort } from "@/lib/format";
 import { brandLabel } from "@/lib/brands";
-import { saveAdSlot, deleteAdSlot, savePackage, deletePackage, saveLedger, saveAdDeal, deleteAdDeal } from "@/app/actions/admin";
+import { saveAdSlot, deleteAdSlot, savePackage, deletePackage, saveLedger, saveAdDeal, deleteAdDeal, savePosterAd, deletePosterAd } from "@/app/actions/admin";
 import { isMomentPackage, type MomentDetail } from "@/lib/momentPackages";
 import ContactPicker from "@/components/ContactPicker";
+import { BATAS_POSTER, gambarPosterAman, tautanPosterAman } from "@/lib/posters";
 
-type Tab = "slot" | "paket" | "momen" | "deal" | "media";
+type Tab = "slot" | "paket" | "momen" | "deal" | "media" | "poster";
 
 const TABS: { key: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { key: "slot", label: "Slot Iklan", icon: LayoutTemplate },
@@ -19,6 +20,7 @@ const TABS: { key: Tab; label: string; icon: React.ComponentType<{ className?: s
   { key: "momen", label: "Paket Momen", icon: Sparkles },
   { key: "deal", label: "Kerja Sama (Deal)", icon: Handshake },
   { key: "media", label: "Media & Sirkulasi", icon: Newspaper },
+  { key: "poster", label: "Poster Carousel", icon: Images },
 ];
 
 const DEAL_STATUS: Record<string, { label: string; cls: string }> = {
@@ -36,6 +38,7 @@ export default function IklanManager({
   deals,
   ledgers,
   contacts,
+  posters = [],
 }: {
   initialTab: Tab;
   slots: AdSlotRow[];
@@ -43,6 +46,7 @@ export default function IklanManager({
   deals: AdDealRow[];
   ledgers: LedgerRow[];
   contacts: Contact[];
+  posters?: PosterAdRow[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -54,6 +58,7 @@ export default function IklanManager({
   const [pkgModal, setPkgModal] = useState<(Partial<PackageRow> & { itemsText?: string; detail?: MomentDetail }) | null>(null);
   const [dealModal, setDealModal] = useState<(Partial<AdDealRow> & { slotArr?: number[] }) | null>(null);
   const [ledgerModal, setLedgerModal] = useState<Partial<LedgerRow> | null>(null);
+  const [posterModal, setPosterModal] = useState<Partial<PosterAdRow> | null>(null);
 
   const momenDetailOrUndef = (p: PackageRow): MomentDetail | undefined => {
     if (!isMomentPackage(p)) return undefined;
@@ -80,6 +85,7 @@ export default function IklanManager({
   const bPkgs = packages.filter((p) => p.brand === brandTab).sort((a, b) => a.sort - b.sort);
   const bDeals = deals.filter((d) => d.brand === brandTab);
   const bLedgers = ledgers.filter((l) => l.brand === brandTab);
+  const bPosters = posters.filter((p) => p.brand === brandTab).sort((a, b) => a.sort - b.sort || a.id - b.id);
   const contactsArr = contacts;
 
   return (
@@ -97,7 +103,7 @@ export default function IklanManager({
         </div>
         <div className="ml-auto flex rounded-xl bg-[#1f2a44]/8 p-1">
           {(["bestari-kids", "swara-bestari"] as const).map((b) => (
-            <button key={b} type="button" onClick={() => setBrandTab(b)} className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${brandTab === b ? (b === "bestari-kids" ? "bg-[#a63d28] text-white shadow-sm" : "bg-[#8e6a2a] text-white shadow-sm") : "text-[#5b6478] hover:text-[#1f2a44]"}`}>
+            <button key={b} type="button" onClick={() => setBrandTab(b)} className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${brandTab === b ? (b === "bestari-kids" ? "bg-[#a63d28] text-white shadow-sm" : "bg-[#7d5c22] text-white shadow-sm") : "text-[#5b6478] hover:text-[#1f2a44]"}`}>
               {brandLabel(b)}
             </button>
           ))}
@@ -112,7 +118,7 @@ export default function IklanManager({
           <div className="flex items-center justify-between border-b border-[#1f2a44]/8 px-4 py-3">
             <div>
               <h3 className="text-sm font-extrabold text-[#1f2a44]">Slot Iklan {brandLabel(brandTab)}</h3>
-              <p className="text-[11px] text-[#6b7488]">{bSlots.length} slot · ditampilkan pada peta penempatan di proposal penawaran</p>
+              <p className="text-[11px] text-[#5b6478]">{bSlots.length} slot · ditampilkan pada peta penempatan di proposal penawaran</p>
             </div>
             <button type="button" onClick={() => setSlotModal({ brand: brandTab, active: 1, unit: "/ bulan", sort: bSlots.length + 1, width: 300, height: 250 })} className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Tambah Slot</button>
           </div>
@@ -125,10 +131,10 @@ export default function IklanManager({
                 {bSlots.map((s) => (
                   <tr key={s.id}>
                     <td><span className="rounded bg-[#1f2a44]/8 px-2 py-0.5 font-mono text-[11px] font-bold text-[#1f2a44]">{s.code}</span></td>
-                    <td className="max-w-[220px]"><p className="truncate font-bold text-[#1f2a44]">{s.name}</p><p className="truncate text-[11px] text-[#8d97ab]">{s.note}</p></td>
+                    <td className="max-w-[220px]"><p className="truncate font-bold text-[#1f2a44]">{s.name}</p><p className="truncate text-[11px] text-[#5f6a7d]">{s.note}</p></td>
                     <td className="max-w-[200px] truncate text-xs text-[#5b6478]">{s.placement}</td>
                     <td className="whitespace-nowrap text-xs font-semibold">{s.size || `${s.width}×${s.height}`}</td>
-                    <td className="num font-bold">{formatRp(s.rate)} <span className="text-[10px] font-normal text-[#8d97ab]">{s.unit}</span></td>
+                    <td className="num font-bold">{s.rate > 0 ? <>{formatRp(s.rate)} <span className="text-[10px] font-normal text-[#5f6a7d]">{s.unit}</span></> : <span className="text-[11px] font-semibold italic text-[#5b6478]">Hubungi tim iklan</span>}</td>
                     <td className="num text-xs">{s.sort}</td>
                     <td><span className={`badge ${s.active ? "badge-green" : "badge-muted"}`}>{s.active ? "Aktif" : "Nonaktif"}</span></td>
                     <td>
@@ -151,7 +157,7 @@ export default function IklanManager({
           <div className="flex items-center justify-between border-b border-[#1f2a44]/8 px-4 py-3">
             <div>
               <h3 className="text-sm font-extrabold text-[#1f2a44]">Paket Kemitraan {brandLabel(brandTab)}</h3>
-              <p className="text-[11px] text-[#6b7488]">Paket tampil di halaman 4 proposal dan dapat dipilih per proposal</p>
+              <p className="text-[11px] text-[#5b6478]">Paket tampil di halaman 4 proposal dan dapat dipilih per proposal</p>
             </div>
             <button type="button" onClick={() => setPkgModal({ brand: brandTab, active: 1, period: "/ bulan", featured: 0, sort: bPkgs.length + 1, itemsText: "" })} className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Tambah Paket</button>
           </div>
@@ -164,8 +170,8 @@ export default function IklanManager({
                   {p.featured ? <span className="absolute -top-2 right-3 rounded-full bg-[#e3a72f] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1f2a44]">★ Unggulan</span> : null}
                   <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#a63d28]">{p.tier}</p>
                   <p className="mt-1 text-lg font-extrabold text-[#1f2a44]">{isMomentPackage(p) ? <span className="mr-1 rounded bg-[#a63d28]/10 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#a63d28]">Momen</span> : null}{p.name}</p>
-                  <p className="mt-0.5 text-xl font-extrabold text-[#a63d28]">{formatRp(p.price)} <span className="text-xs font-medium text-[#6b7488]">{p.period}</span></p>
-                  <p className="mt-1 text-xs italic text-[#6b7488]">{p.description}</p>
+                  <p className="mt-0.5 text-xl font-extrabold text-[#a63d28]">{formatRp(p.price)} <span className="text-xs font-medium text-[#5b6478]">{p.period}</span></p>
+                  <p className="mt-1 text-xs italic text-[#5b6478]">{p.description}</p>
                   <ul className="mt-2 flex-1 space-y-0.5 text-xs text-[#3d3830]">
                     {items.map((it) => (<li key={it}>✦ {it}</li>))}
                   </ul>
@@ -177,7 +183,7 @@ export default function IklanManager({
                 </div>
               );
             })}
-            {bPkgs.length === 0 && <p className="col-span-full py-6 text-center text-sm italic text-[#8d97ab]">Belum ada paket untuk brand ini.</p>}
+            {bPkgs.length === 0 && <p className="col-span-full py-6 text-center text-sm italic text-[#5f6a7d]">Belum ada paket untuk brand ini.</p>}
           </div>
         </div>
       )}
@@ -189,7 +195,7 @@ export default function IklanManager({
             <div className="flex items-center justify-between border-b border-[#1f2a44]/8 px-4 py-3">
               <div>
                 <h3 className="text-sm font-extrabold text-[#1f2a44]">Paket Momen &amp; Musiman — {brandLabel(brandTab)}</h3>
-                <p className="text-[11px] text-[#6b7488]">Paket bertema momen (Nataru, Ramadan–Idul Fitri, HUT RI, Hari Anak, Hari Guru, wisuda) dengan format baku A–D: jenis iklan, durasi, harga, bonus.</p>
+                <p className="text-[11px] text-[#5b6478]">Paket bertema momen (Nataru, Ramadan–Idul Fitri, HUT RI, Hari Anak, Hari Guru, wisuda) dengan format baku A–D: jenis iklan, durasi, harga, bonus.</p>
               </div>
               <button type="button" onClick={() => setPkgModal({ brand: brandTab, active: 1, period: "/ paket", featured: 0, sort: 20, itemsText: "", tier: "Paket Momen", detail: { heading: "", subheading: "", jenis: [""], durasi: [""], harga: "", bonus: [""] } })} className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Tambah Paket Momen</button>
             </div>
@@ -203,9 +209,9 @@ export default function IklanManager({
                     {!p.active && <span className="absolute -top-2 right-3 rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-600">Nonaktif</span>}
                     <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#a63d28]">{p.tier || "Paket Momen"}</p>
                     <p className="mt-1 text-lg font-extrabold text-[#1f2a44]">{d?.heading || p.name}</p>
-                    {d?.subheading && <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#8e6a2a]">{d.subheading}</p>}
-                    <p className="mt-0.5 text-xl font-extrabold text-[#a63d28]">{formatRp(p.price)} <span className="text-xs font-medium text-[#6b7488]">{p.period}</span></p>
-                    <p className="mt-1 text-xs italic text-[#6b7488]">{p.description}</p>
+                    {d?.subheading && <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#7d5c22]">{d.subheading}</p>}
+                    <p className="mt-0.5 text-xl font-extrabold text-[#a63d28]">{formatRp(p.price)} <span className="text-xs font-medium text-[#5b6478]">{p.period}</span></p>
+                    <p className="mt-1 text-xs italic text-[#5b6478]">{p.description}</p>
                     {d ? (
                       <div className="mt-2 space-y-1.5 text-[11px] leading-snug text-[#3d3830]">
                         <p><b className="text-[#a63d28]">A.</b> {d.jenis.filter(Boolean).length} jenis iklan: {d.jenis.filter(Boolean).join("; ")}</p>
@@ -223,7 +229,7 @@ export default function IklanManager({
                   </div>
                 );
               })}
-              {momentPkgsOf(brandTab).length === 0 && <p className="col-span-full py-6 text-center text-sm italic text-[#8d97ab]">Belum ada paket momen untuk brand ini.</p>}
+              {momentPkgsOf(brandTab).length === 0 && <p className="col-span-full py-6 text-center text-sm italic text-[#5f6a7d]">Belum ada paket momen untuk brand ini.</p>}
             </div>
           </div>
         </div>
@@ -235,7 +241,7 @@ export default function IklanManager({
           <div className="flex items-center justify-between border-b border-[#1f2a44]/8 px-4 py-3">
             <div>
               <h3 className="text-sm font-extrabold text-[#1f2a44]">Kerja Sama Iklan {brandLabel(brandTab)}</h3>
-              <p className="text-[11px] text-[#6b7488]">Pipeline penawaran → berjalan → selesai untuk tiap mitra</p>
+              <p className="text-[11px] text-[#5b6478]">Pipeline penawaran → berjalan → selesai untuk tiap mitra</p>
             </div>
             <button type="button" onClick={() => setDealModal({ brand: brandTab, status: "draft", start_date: new Date().toISOString().slice(0, 10), end_date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), slotArr: [], value: 0 })} className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Catat Kerja Sama</button>
           </div>
@@ -259,10 +265,63 @@ export default function IklanManager({
                     </td>
                   </tr>
                 ))}
-                {bDeals.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-sm italic text-[#8d97ab]">Belum ada kerja sama tercatat untuk brand ini.</td></tr>}
+                {bDeals.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-sm italic text-[#5f6a7d]">Belum ada kerja sama tercatat untuk brand ini.</td></tr>}
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* ── TAB POSTER CAROUSEL ───────────────────────── */}
+      {tab === "poster" && (
+        <div className="space-y-4">
+          <div className="card overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-[#1f2a44]/8 px-4 py-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-[#1f2a44]">Poster Carousel {brandLabel(brandTab)}</h3>
+                <p className="text-[11px] text-[#5b6478]">
+                  Carousel iklan poster di beranda situs, setelah bagian Kronik · rekomendasi 928 × 1009 px (rasio ±0,92:1, gambar tampil utuh) · maksimal {BATAS_POSTER} poster, {bPosters.length} terdaftar.
+                </p>
+              </div>
+              <button type="button" onClick={() => setPosterModal({ brand: brandTab, active: 1, sort: bPosters.length + 1 })} className="btn btn-brand btn-sm" disabled={bPosters.length >= BATAS_POSTER}><Plus className="h-4 w-4" /> Tambah Poster</button>
+            </div>
+            <div className="grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
+              {bPosters.map((p) => (
+                <div key={p.id} className="relative flex flex-col overflow-hidden rounded-2xl border-2 border-[#1f2a44]/10 bg-white">
+                  <div className="grid h-40 place-items-center bg-[#faf7f0] p-3">
+                    {p.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.image} alt={p.name || "Poster"} className="h-full w-full object-contain" />
+                    ) : (
+                      <span className="text-xs italic text-[#5f6a7d]">Belum ada gambar</span>
+                    )}
+                  </div>
+                  <div className="flex flex-1 flex-col p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-extrabold text-[#1f2a44]">{p.name || "(tanpa nama)"}</p>
+                      <span className={`badge shrink-0 ${p.active ? "badge-green" : "badge-muted"}`}>{p.active ? "Tayang" : "Nonaktif"}</span>
+                    </div>
+                    {p.href ? (
+                      <p className="mt-1 truncate text-[11px] text-[#5b6478]" title={p.href}>{p.href}</p>
+                    ) : (
+                      <p className="mt-1 text-[11px] italic text-[#5f6a7d]">Tanpa tautan</p>
+                    )}
+                    <p className="mt-1 break-all font-mono text-[10px] text-[#5f6a7d]">{p.image}</p>
+                    <div className="mt-3 flex items-center gap-1.5">
+                      <button type="button" onClick={() => setPosterModal(p)} className="btn btn-outline btn-sm"><Pencil className="h-3.5 w-3.5" /> Ubah</button>
+                      <button type="button" onClick={() => { if (window.confirm(`Hapus poster ${p.name || "(tanpa nama)"}?`)) run(async () => { await unwrap(deletePosterAd(p.id)); }); }} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                      <span className="ml-auto text-[10px] font-bold text-[#5f6a7d]">Urutan {p.sort}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {bPosters.length === 0 && <p className="col-span-full py-6 text-center text-sm italic text-[#5f6a7d]">Belum ada poster untuk brand ini.</p>}
+            </div>
+          </div>
+          <p className="text-[11px] leading-relaxed text-[#5f6a7d]">
+            Catatan: alamat gambar memakai path lokal <span className="font-mono">/img/…</span> (huruf kecil, angka, titik, tanda hubung) atau URL https, dan tautan tujuan http/https.
+            Poster aktif wajib memiliki nama dan gambar. Perubahan di sini tersimpan di basis data adm-bestari; untuk tayang di situs SWARA-BESTARI, samakan entri di panel admin situs (carousel poster menulis <span className="font-mono">ads.json</span> repositori situs).
+          </p>
         </div>
       )}
 
@@ -272,7 +331,7 @@ export default function IklanManager({
           <div className="flex items-center justify-between border-b border-[#1f2a44]/8 px-4 py-3">
             <div>
               <h3 className="text-sm font-extrabold text-[#1f2a44]">Media & Sirkulasi — {brandLabel(brandTab)}</h3>
-              <p className="text-[11px] text-[#6b7488]">Data ini mengisi halaman profil media pada proposal penawaran</p>
+              <p className="text-[11px] text-[#5b6478]">Data ini mengisi halaman profil media pada proposal penawaran</p>
             </div>
             <button type="button" onClick={() => setLedgerModal({ brand: brandTab, active: 1, frequency: "Bulanan", circulation: 0, readers: 0 })} className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Tambah Media</button>
           </div>
@@ -282,20 +341,20 @@ export default function IklanManager({
                 <div className="flex items-start justify-between">
                   <div>
                     <p className="text-base font-extrabold text-[#1f2a44]">{l.name}</p>
-                    <p className="text-[11px] text-[#6b7488]">Penerbit: {l.publisher || "—"} · {l.frequency}</p>
+                    <p className="text-[11px] text-[#5b6478]">Penerbit: {l.publisher || "—"} · {l.frequency}</p>
                   </div>
                   <div className="flex gap-0.5">
                     <button type="button" onClick={() => setLedgerModal(l)} className="btn btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" /></button>
                   </div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  <div className="rounded-xl bg-[#faf7f0] px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-wider text-[#8d97ab]">Sirkulasi</p><p className="text-sm font-extrabold text-[#1f2a44]">{l.circulation.toLocaleString("id-ID")}</p></div>
-                  <div className="rounded-xl bg-[#faf7f0] px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-wider text-[#8d97ab]">Pembaca / bulan</p><p className="text-sm font-extrabold text-[#1f2a44]">{l.readers.toLocaleString("id-ID")}</p></div>
+                  <div className="rounded-xl bg-[#faf7f0] px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-wider text-[#5f6a7d]">Sirkulasi</p><p className="text-sm font-extrabold text-[#1f2a44]">{l.circulation.toLocaleString("id-ID")}</p></div>
+                  <div className="rounded-xl bg-[#faf7f0] px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-wider text-[#5f6a7d]">Pembaca / bulan</p><p className="text-sm font-extrabold text-[#1f2a44]">{l.readers.toLocaleString("id-ID")}</p></div>
                 </div>
                 {l.audience_note && <p className="mt-3 text-xs leading-relaxed text-[#5b6478]">{l.audience_note}</p>}
               </div>
             ))}
-            {bLedgers.length === 0 && <p className="col-span-full py-6 text-center text-sm italic text-[#8d97ab]">Belum ada data media untuk brand ini.</p>}
+            {bLedgers.length === 0 && <p className="col-span-full py-6 text-center text-sm italic text-[#5f6a7d]">Belum ada data media untuk brand ini.</p>}
           </div>
         </div>
       )}
@@ -360,8 +419,8 @@ export default function IklanManager({
             <div className="mt-4 rounded-xl border border-[#b08736]/40 bg-[#fbf8f1] p-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#8e6a2a]">Format baku paket momen (A–D)</p>
-                  <p className="text-[11px] text-[#6b7488]">Isi untuk paket musiman/momen (mis. PAKET IKLAN 3 IN 1). Kosongkan bila paket kemitraan biasa.</p>
+                  <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#7d5c22]">Format baku paket momen (A–D)</p>
+                  <p className="text-[11px] text-[#5b6478]">Isi untuk paket musiman/momen (mis. PAKET IKLAN 3 IN 1). Kosongkan bila paket kemitraan biasa.</p>
                 </div>
                 {pkgModal.detail ? (
                   <button type="button" onClick={() => setPkgModal({ ...pkgModal, detail: undefined })} className="btn btn-ghost btn-sm text-rose-600">Hapus format</button>
@@ -453,6 +512,37 @@ export default function IklanManager({
           </form>
         </Modal>
       )}
+      {/* ═══ MODAL POSTER ═══ */}
+      {posterModal && (
+        <Modal title={posterModal.id ? "Ubah Poster" : "Tambah Poster"} onClose={() => setPosterModal(null)}>
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const image = String(posterModal.image || "").trim();
+            const href = String(posterModal.href || "").trim();
+            const active = Boolean(posterModal.active);
+            const name = String(posterModal.name || "").trim();
+            if (image && !gambarPosterAman(image)) { setError("Alamat gambar harus /img/… (huruf kecil, angka, titik, tanda hubung) atau URL https."); return; }
+            if (href && !tautanPosterAman(href)) { setError("Tautan tujuan harus http:// atau https:// yang valid."); return; }
+            if (active && (!name || !image)) { setError("Poster aktif memerlukan nama dan gambar."); return; }
+            run(async () => { await unwrap(savePosterAd({ id: posterModal.id, brand: posterModal.brand || brandTab, name, image, href, active, sort: Number(posterModal.sort) || 0 })); setPosterModal(null); });
+          }}>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><label className="label">Nama / keterangan poster</label><input className="input" value={posterModal.name || ""} onChange={(e) => setPosterModal({ ...posterModal, name: e.target.value })} placeholder="mis. Cilegon Enggih" maxLength={160} /></div>
+              <div className="col-span-2"><label className="label">Alamat gambar</label><input className="input font-mono text-xs" value={posterModal.image || ""} onChange={(e) => setPosterModal({ ...posterModal, image: e.target.value })} placeholder="/img/iklan-poster-nama-file.jpg" /></div>
+              <div className="col-span-2"><label className="label">Tautan tujuan (opsional)</label><input className="input" value={posterModal.href || ""} onChange={(e) => setPosterModal({ ...posterModal, href: e.target.value })} placeholder="https://…" /></div>
+              <div><label className="label">Urutan tampil</label><input type="number" className="input" value={posterModal.sort ?? 0} onChange={(e) => setPosterModal({ ...posterModal, sort: Number(e.target.value) })} /></div>
+              <label className="flex items-end gap-2 pb-2 text-sm font-semibold text-[#1f2a44]"><input type="checkbox" checked={Boolean(posterModal.active)} onChange={(e) => setPosterModal({ ...posterModal, active: e.target.checked ? 1 : 0 })} /> Aktifkan (tayang)</label>
+              {posterModal.image && (
+                <div className="col-span-2 grid h-44 place-items-center rounded-xl bg-[#faf7f0] p-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={posterModal.image} alt="Pratinjau poster" className="h-full w-full object-contain" />
+                </div>
+              )}
+            </div>
+            <ModalActions pending={pending} onCancel={() => setPosterModal(null)} />
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -463,7 +553,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
       <div className="my-8 w-full max-w-xl rounded-2xl bg-[#fffdf8] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-extrabold text-[#1f2a44]">{title}</h3>
-          <button type="button" onClick={onClose} className="text-[#8d97ab] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} className="text-[#5f6a7d] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
         </div>
         {children}
       </div>

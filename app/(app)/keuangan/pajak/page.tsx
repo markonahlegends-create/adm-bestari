@@ -53,7 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
     <>
       <PageTop title="Pajak" subtitle="PPN Keluaran, PPN Masukan, dan PPh Pasal 23" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader title="Ringkasan Pajak" desc={`Periode ${ym}. PPN Keluaran berasal dari invoice, PPN Masukan dari faktur pembelian.`} />
+        <PageHeader hideTitle title="Ringkasan Pajak" desc={`Periode ${ym}. PPN Keluaran berasal dari invoice, PPN Masukan dari faktur pembelian.`} />
 
         <form className="no-print flex items-center gap-2" action="/keuangan/pajak">
           <label className="label !mb-0">Periode</label>
@@ -85,7 +85,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
                       <td className="num font-semibold">{formatRp(i.total)}</td>
                     </tr>
                   ))}
-                  {invoices.length === 0 && <tr><td colSpan={7} className="text-center text-xs italic text-[#8d97ab]">Tidak ada invoice ber-PPN pada periode ini.</td></tr>}
+                  {invoices.length === 0 && <tr><td colSpan={7} className="text-center text-xs italic text-[#5f6a7d]">Tidak ada invoice ber-PPN pada periode ini.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -106,7 +106,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
                       <td className="num font-semibold">{formatRp(b.total)}</td>
                     </tr>
                   ))}
-                  {bills.length === 0 && <tr><td colSpan={6} className="text-center text-xs italic text-[#8d97ab]">Tidak ada faktur pembelian ber-PPN pada periode ini.</td></tr>}
+                  {bills.length === 0 && <tr><td colSpan={6} className="text-center text-xs italic text-[#5f6a7d]">Tidak ada faktur pembelian ber-PPN pada periode ini.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -118,7 +118,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
             {taxes.map((t) => (
               <div key={t.id} className="rounded-xl border border-[#1f2a44]/10 bg-white px-3.5 py-2.5">
                 <p className="text-sm font-bold text-[#1f2a44]">{t.name}</p>
-                <p className="text-[11px] uppercase tracking-wide text-[#8d97ab]">{t.type === "ppn" ? "Pajak Pertambahan Nilai" : t.type === "pph" ? "Pajak Penghasilan" : "Bebas pajak"} · {t.rate}%</p>
+                <p className="text-[11px] uppercase tracking-wide text-[#5f6a7d]">{t.type === "ppn" ? "Pajak Pertambahan Nilai" : t.type === "pph" ? "Pajak Penghasilan" : "Bebas pajak"} · {t.rate}%</p>
               </div>
             ))}
           </div>

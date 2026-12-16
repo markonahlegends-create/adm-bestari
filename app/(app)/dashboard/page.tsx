@@ -32,46 +32,52 @@ export default async function DashboardPage() {
   const from = `${ym}-01`;
   const to = today;
 
-  const pl = await profitLoss(from, to);
-  const plYear = await profitLoss(`${ym.slice(0, 4)}-01-01`, to);
-  const cash = await cashAccountsBalances(today);
+  // Ambil semua ringkasan secara paralel — sebelumnya berurutan (10+ query
+  // lintas jaringan Supabase) sehingga dashboard lambat dibuka.
+  const months: { label: string; a: number; b: number }[] = [];
+  const monthLabels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  const monthKeys = Array.from({ length: 6 }, (_, i) => addMonths(`${ym}-01`, -(5 - i)).slice(0, 7));
+
+  const [pl, plYear, cash, ar, ap, monthlyPl, revByBrand, recentInvoices, recentTrx, activeDeals, letterCountRow, docCounts] = await Promise.all([
+    profitLoss(from, to),
+    profitLoss(`${ym.slice(0, 4)}-01-01`, to),
+    cashAccountsBalances(today),
+    receivableSummary(),
+    payableSummary(),
+    Promise.all(monthKeys.map((m) => profitLoss(`${m}-01`, m === ym ? today : `${m}-31`))),
+    all<{ brand: string; total: number }>(
+      `SELECT brand, SUM(total) AS total FROM documents WHERE kind = 'invoice' AND doc_date >= ? GROUP BY brand`,
+      `${ym.slice(0, 4)}-01-01`
+    ),
+    all<{ id: number; doc_no: string; doc_date: string; brand: string; contact_name: string; total: number; status: string; due_date: string }>(
+      `SELECT d.id, d.doc_no, d.doc_date, d.brand, COALESCE(c.name,'Umum') AS contact_name, d.total, d.status, d.due_date
+         FROM documents d LEFT JOIN contacts c ON c.id = d.contact_id
+        WHERE d.kind = 'invoice' ORDER BY d.id DESC LIMIT 6`
+    ),
+    all<{ id: number; kind: string; trx_no: string; trx_date: string; brand: string; description: string; amount: number; category: string }>(
+      `SELECT t.id, t.kind, t.trx_no, t.trx_date, t.brand, t.description, t.amount, COALESCE(a.name, t.category) AS category
+         FROM transactions t LEFT JOIN accounts a ON a.code = t.category ORDER BY t.trx_date DESC, t.id DESC LIMIT 6`
+    ),
+    all<{ id: number; title: string; brand: string; value: number; status: string; end_date: string; contact_name: string }>(
+      `SELECT d.id, d.title, d.brand, d.value, d.status, d.end_date, COALESCE(c.name,'Umum') AS contact_name
+         FROM ad_deals d LEFT JOIN contacts c ON c.id = d.contact_id ORDER BY d.id DESC LIMIT 4`
+    ),
+    get<{ c: number }>("SELECT COUNT(*) AS c FROM letters"),
+    all<{ kind: string; c: number }>("SELECT kind, COUNT(*) AS c FROM documents GROUP BY kind"),
+  ]);
   const totalCash = cash.reduce((s, c) => s + c.balance, 0);
-  const ar = await receivableSummary();
-  const ap = await payableSummary();
   const totalAr = ar.reduce((s, r) => s + r.outstanding, 0);
   const totalAp = ap.reduce((s, r) => s + r.outstanding, 0);
 
   // Grafik 6 bulan
-  const months: { label: string; a: number; b: number }[] = [];
-  const monthLabels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-  for (let i = 5; i >= 0; i--) {
-    const m = addMonths(`${ym}-01`, -i).slice(0, 7);
-    const p = await profitLoss(`${m}-01`, m === ym ? today : `${m}-31`);
+  monthKeys.forEach((m, i) => {
+    const p = monthlyPl[i];
     months.push({ label: monthLabels[Number(m.slice(5, 7)) - 1], a: p.totalRevenue, b: p.totalRevenue > 0 ? p.totalOpex + p.totalCogs : 0 });
-  }
+  });
 
   // Komposisi pendapatan per brand
-  const revByBrand = await all<{ brand: string; total: number }>(
-    `SELECT brand, SUM(total) AS total FROM documents WHERE kind = 'invoice' AND doc_date >= ? GROUP BY brand`,
-    `${ym.slice(0, 4)}-01-01`
-  );
   const revTotal = revByBrand.reduce((s, r) => s + Number(r.total), 0) || 1;
-
-  const recentInvoices = await all<{ id: number; doc_no: string; doc_date: string; brand: string; contact_name: string; total: number; status: string; due_date: string }>(
-    `SELECT d.id, d.doc_no, d.doc_date, d.brand, COALESCE(c.name,'Umum') AS contact_name, d.total, d.status, d.due_date
-       FROM documents d LEFT JOIN contacts c ON c.id = d.contact_id
-      WHERE d.kind = 'invoice' ORDER BY d.id DESC LIMIT 6`
-  );
-  const recentTrx = await all<{ id: number; kind: string; trx_no: string; trx_date: string; brand: string; description: string; amount: number; category: string }>(
-    `SELECT t.id, t.kind, t.trx_no, t.trx_date, t.brand, t.description, t.amount, COALESCE(a.name, t.category) AS category
-       FROM transactions t LEFT JOIN accounts a ON a.code = t.category ORDER BY t.trx_date DESC, t.id DESC LIMIT 6`
-  );
-  const activeDeals = await all<{ id: number; title: string; brand: string; value: number; status: string; end_date: string; contact_name: string }>(
-    `SELECT d.id, d.title, d.brand, d.value, d.status, d.end_date, COALESCE(c.name,'Umum') AS contact_name
-       FROM ad_deals d LEFT JOIN contacts c ON c.id = d.contact_id ORDER BY d.id DESC LIMIT 4`
-  );
-  const letterCount = (await get<{ c: number }>("SELECT COUNT(*) AS c FROM letters"))?.c ?? 0;
-  const docCounts = await all<{ kind: string; c: number }>("SELECT kind, COUNT(*) AS c FROM documents GROUP BY kind");
+  const letterCount = letterCountRow?.c ?? 0;
 
   const margin = pl.totalRevenue > 0 ? Math.round((pl.netProfit / pl.totalRevenue) * 100) : 0;
 
@@ -145,11 +151,11 @@ export default async function DashboardPage() {
               <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded-lg bg-[#faf7f0] p-2.5">
                   <p className="font-bold text-[#1f2a44]">{docCounts.find((d) => d.kind === "invoice")?.c ?? 0} invoice</p>
-                  <p className="text-[#6b7488]">total diterbitkan</p>
+                  <p className="text-[#5b6478]">total diterbitkan</p>
                 </div>
                 <div className="rounded-lg bg-[#faf7f0] p-2.5">
                   <p className="font-bold text-[#1f2a44]">{letterCount} surat</p>
-                  <p className="text-[#6b7488]">arsip surat-menyurat</p>
+                  <p className="text-[#5b6478]">arsip surat-menyurat</p>
                 </div>
               </div>
             </div>
@@ -190,7 +196,7 @@ export default async function DashboardPage() {
                           <Link href={`/invoice/${inv.id}`} className="font-bold text-[#1f2a44] hover:text-[#a63d28]">
                             {inv.doc_no}
                           </Link>
-                          <div className="text-[11px] text-[#8d97ab]">{formatDateShort(inv.doc_date)}</div>
+                          <div className="text-[11px] text-[#5f6a7d]">{formatDateShort(inv.doc_date)}</div>
                         </td>
                         <td className="max-w-[170px] truncate">{inv.contact_name}</td>
                         <td className="text-xs font-semibold text-[#5b6478]">{brandLabel(inv.brand)}</td>
@@ -213,7 +219,7 @@ export default async function DashboardPage() {
                   <div key={c.code} className="flex items-center justify-between px-5 py-3">
                     <div>
                       <p className="text-sm font-bold text-[#1f2a44]">{c.name}</p>
-                      <p className="text-[11px] text-[#8d97ab]">Akun {c.code}</p>
+                      <p className="text-[11px] text-[#5f6a7d]">Akun {c.code}</p>
                     </div>
                     <p className={`text-sm font-extrabold ${c.balance < 0 ? "text-rose-600" : "text-[#1f2a44]"}`}>{formatRp(c.balance)}</p>
                   </div>
@@ -236,7 +242,7 @@ export default async function DashboardPage() {
                         <Link href={`/invoice/${r.id}`} className="block truncate text-sm font-bold text-[#1f2a44] hover:text-[#a63d28]">
                           {r.doc_no} · {r.contact_name}
                         </Link>
-                        <p className="text-[11px] text-[#8d97ab]">
+                        <p className="text-[11px] text-[#5f6a7d]">
                           Jatuh tempo {formatDateShort(r.due_date)}
                           {r.overdue_days > 0 && (
                             <span className="ml-1.5 inline-flex items-center gap-0.5 font-bold text-rose-600">
@@ -272,7 +278,7 @@ export default async function DashboardPage() {
                       </span>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-bold text-[#1f2a44]">{t.description || t.category}</p>
-                        <p className="text-[11px] text-[#8d97ab]">{formatDateShort(t.trx_date)} · {t.category} · {brandLabel(t.brand)}</p>
+                        <p className="text-[11px] text-[#5f6a7d]">{formatDateShort(t.trx_date)} · {t.category} · {brandLabel(t.brand)}</p>
                       </div>
                     </div>
                     <p className={`text-sm font-extrabold ${t.kind === "income" ? "text-emerald-700" : "text-rose-600"}`}>
@@ -294,9 +300,9 @@ export default async function DashboardPage() {
                     <li key={d.id} className="px-5 py-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <p className="truncate text-sm font-bold text-[#1f2a44]">{d.title}</p>
-                        <span className="text-sm font-extrabold text-[#b08736]">{formatRp(d.value, { compact: true })}</span>
+                        <span className="text-sm font-extrabold text-[#7d5c22]">{formatRp(d.value, { compact: true })}</span>
                       </div>
-                      <p className="text-[11px] text-[#8d97ab]">
+                      <p className="text-[11px] text-[#5f6a7d]">
                         {brandLabel(d.brand)} · {d.contact_name} · s.d. {formatDateShort(d.end_date)}
                       </p>
                     </li>

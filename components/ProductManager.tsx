@@ -49,7 +49,7 @@ export default function ProductManager({ products }: { products: Product[] }) {
             <button key={v} type="button" onClick={() => setFilter(v)} className={`rounded-md px-3 py-1.5 text-xs font-bold ${filter === v ? "bg-white text-[#1f2a44] shadow-sm" : "text-[#5b6478]"}`}>{l}</button>
           ))}
         </div>
-        <span className="text-xs text-[#6b7488]">{rows.length} item</span>
+        <span className="text-xs text-[#5b6478]">{rows.length} item</span>
         {lowStock.length > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">⚠ {lowStock.length} stok menipis</span>}
         <button type="button" onClick={() => setModal({ category: "jasa", unit: "paket", taxable: 1, active: 1 })} className="btn btn-brand btn-sm ml-auto"><Plus className="h-4 w-4" /> Tambah Produk / Layanan</button>
       </div>
@@ -63,7 +63,7 @@ export default function ProductManager({ products }: { products: Product[] }) {
                 <td className="font-mono text-[11px] font-bold text-[#a63d28]">{p.sku}</td>
                 <td className="max-w-[260px]">
                   <p className="truncate font-bold text-[#1f2a44]">{p.name}</p>
-                  <p className="truncate text-[11px] text-[#8d97ab]">{p.description}</p>
+                  <p className="truncate text-[11px] text-[#5f6a7d]">{p.description}</p>
                 </td>
                 <td><span className={`badge ${p.category === "jasa" ? "badge-sky" : "badge-gold"}`}>{p.category === "jasa" ? <Wrench className="h-3 w-3" /> : <Package className="h-3 w-3" />} {p.category === "jasa" ? "Jasa" : "Produk"}</span></td>
                 <td className="text-xs">{p.unit}</td>
@@ -88,7 +88,7 @@ export default function ProductManager({ products }: { products: Product[] }) {
           <form onSubmit={submit} className="my-8 w-full max-w-xl rounded-2xl bg-[#fffdf8] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-[#1f2a44]">{modal.id ? "Ubah Produk / Layanan" : "Tambah Produk / Layanan"}</h3>
-              <button type="button" onClick={() => setModal(null)} className="text-[#8d97ab] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setModal(null)} className="text-[#5f6a7d] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div><label className="label">SKU / kode</label><input className="input" value={modal.sku || ""} onChange={(e) => setModal({ ...modal, sku: e.target.value })} placeholder="mis. IKL-SB-01" /></div>

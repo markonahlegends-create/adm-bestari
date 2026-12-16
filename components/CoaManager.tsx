@@ -77,14 +77,14 @@ export default function CoaManager({ accounts }: { accounts: Row[] }) {
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-[#1f2a44]/8 px-4 py-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8d97ab]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5f6a7d]" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kode atau nama akun…" className="w-64 rounded-lg border border-[#1f2a44]/15 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-[#a63d28]" />
         </div>
         <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="select !w-auto !py-2">
           <option value="">Semua tipe</option>
           {Object.entries({ aset: "Aset", kewajiban: "Kewajiban", ekuitas: "Ekuitas", pendapatan: "Pendapatan", beban: "Beban" }).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
         </select>
-        <span className="text-xs text-[#6b7488]">{filtered.length} akun</span>
+        <span className="text-xs text-[#5b6478]">{filtered.length} akun</span>
         <button type="button" onClick={() => setEditing({ type: "beban", normal: "debit", group_name: "Beban Operasional", is_cash: 0 })} className="btn btn-brand btn-sm ml-auto">
           <Plus className="h-4 w-4" /> Tambah Akun
         </button>
@@ -111,7 +111,7 @@ export default function CoaManager({ accounts }: { accounts: Row[] }) {
               return (
                 <>
                   <tr key={key} className="bg-[#f4efe4]/70">
-                    <td colSpan={7} className="!py-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#6b7488]">
+                    <td colSpan={7} className="!py-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#5b6478]">
                       {type} · {group}
                     </td>
                   </tr>
@@ -149,7 +149,7 @@ export default function CoaManager({ accounts }: { accounts: Row[] }) {
           <form onSubmit={submit} className="w-full max-w-md rounded-2xl bg-[#fffdf8] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-[#1f2a44]">{editing.id ? "Ubah Akun" : "Tambah Akun Baru"}</h3>
-              <button type="button" onClick={() => setEditing(null)} className="text-[#8d97ab] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setEditing(null)} className="text-[#5f6a7d] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div>

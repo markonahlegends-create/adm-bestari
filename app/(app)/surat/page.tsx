@@ -23,15 +23,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
     ...params
   );
   const withKop = [
-    { key: "bestari-kids", label: "Kop Bestari Kids", desc: "Palet kertas hangat, terracotta & kunyit, ornamen bunga matahari, tipografi Fraunces.", cls: "from-[#a63d28] to-[#e3a72f]" },
-    { key: "swara-bestari", label: "Kop Swara Bestari", desc: "Kertas gading, emas & tinta, bingkai rambut emas, tipografi Bodoni Moda.", cls: "from-[#14120f] to-[#b08736]" },
+    { key: "bestari-kids", label: "Kop Bestari Kids", desc: "Palet kertas hangat, terracotta & kunyit, ornamen bunga matahari, tipografi Fraunces.", cls: "from-[#a63d28] to-[#a8641c]" },
+    { key: "swara-bestari", label: "Kop Swara Bestari", desc: "Kertas gading, emas & tinta, bingkai rambut emas, tipografi Bodoni Moda.", cls: "from-[#14120f] to-[#7d5c22]" },
   ];
 
   return (
     <>
       <PageTop title="Surat-Menyurat" subtitle="Surat resmi dengan dua pilihan kop: Bestari Kids dan Swara Bestari" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader
+        <PageHeader hideTitle
           title="Surat-Menyurat"
           desc="Buat surat resmi, undangan, penawaran, permohonan, dan surat tugas. Setiap surat memakai kop sesuai brand yang dipilih."
           actions={<Link href="/surat/baru" className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Buat Surat</Link>}
@@ -43,9 +43,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/15"><Mail className="h-5 w-5" /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-extrabold">{k.label}</p>
-                <p className="mt-0.5 text-[11px] leading-snug opacity-85">{k.desc}</p>
+                <p className="mt-0.5 text-[11px] leading-snug">{k.desc}</p>
               </div>
-              <ArrowUpRight className="h-4 w-4 shrink-0 opacity-70 transition group-hover:opacity-100" />
+              <ArrowUpRight className="h-4 w-4 shrink-0 transition group-hover:opacity-100" />
             </Link>
           ))}
         </div>

@@ -46,7 +46,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
     <>
       <PageTop title="Transaksi Kas & Bank" subtitle="Pencatatan penerimaan dan pengeluaran kas — otomatis menjadi jurnal" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader
+        <PageHeader hideTitle
           title="Transaksi Kas & Bank"
           desc="Catat beban operasional, pendapatan lain, dan mutasi kas/bank. Setiap transaksi otomatis membentuk jurnal umum berpasangan."
           actions={<Link href="/keuangan/transaksi/baru" className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Catat Transaksi</Link>}
@@ -92,7 +92,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
                       <td className="font-mono text-[11px] font-bold text-[#1f2a44]">{r.trx_no}</td>
                       <td className="max-w-[240px]">
                         <p className="truncate font-semibold text-[#1f2a44]">{r.description || "—"}</p>
-                        <p className="text-[11px] text-[#8d97ab]">{r.contact_name || r.payment_method}{r.reference ? ` · ${r.reference}` : ""}</p>
+                        <p className="text-[11px] text-[#5f6a7d]">{r.contact_name || r.payment_method}{r.reference ? ` · ${r.reference}` : ""}</p>
                       </td>
                       <td className="text-xs">{r.category_name}</td>
                       <td className="text-xs text-[#5b6478]">{r.account_name}</td>

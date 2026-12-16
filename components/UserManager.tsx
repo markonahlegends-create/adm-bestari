@@ -44,7 +44,7 @@ export default function UserManager({ users, currentUserId }: { users: URow[]; c
       <div className="flex items-center justify-between border-b border-[#1f2a44]/8 px-4 py-3">
         <div>
           <h3 className="text-sm font-extrabold text-[#1f2a44]">Daftar Pengguna</h3>
-          <p className="text-[11px] text-[#6b7488]">{users.length} akun · {users.filter((u) => u.role === "super_admin").length} super admin</p>
+          <p className="text-[11px] text-[#5b6478]">{users.length} akun · {users.filter((u) => u.role === "super_admin").length} super admin</p>
         </div>
         <button type="button" onClick={() => setModal({ role: "staff", active: 1 })} className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Tambah Pengguna</button>
       </div>
@@ -58,8 +58,8 @@ export default function UserManager({ users, currentUserId }: { users: URow[]; c
               <tr key={u.id}>
                 <td>
                   <div className="flex items-center gap-2.5">
-                    <span className={`grid h-8 w-8 place-items-center rounded-full text-xs font-extrabold text-white ${u.role === "super_admin" ? "bg-[#a63d28]" : u.role === "admin" ? "bg-[#2f6690]" : "bg-[#6b7488]"}`}>{u.name.slice(0, 1).toUpperCase()}</span>
-                    <span className="font-bold text-[#1f2a44]">{u.name} {u.id === currentUserId && <span className="ml-1 rounded bg-[#e3a72f]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#8e6a2a]">Anda</span>}</span>
+                    <span className={`grid h-8 w-8 place-items-center rounded-full text-xs font-extrabold text-white ${u.role === "super_admin" ? "bg-[#a63d28]" : u.role === "admin" ? "bg-[#2f6690]" : "bg-[#5b6478]"}`}>{u.name.slice(0, 1).toUpperCase()}</span>
+                    <span className="font-bold text-[#1f2a44]">{u.name} {u.id === currentUserId && <span className="ml-1 rounded bg-[#e3a72f]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#7d5c22]">Anda</span>}</span>
                   </div>
                 </td>
                 <td className="font-mono text-xs">{u.username}</td>
@@ -70,7 +70,7 @@ export default function UserManager({ users, currentUserId }: { users: URow[]; c
                   </span>
                 </td>
                 <td><span className={`badge ${u.active ? "badge-green" : "badge-rose"}`}>{u.active ? "Aktif" : "Nonaktif"}</span></td>
-                <td className="whitespace-nowrap text-xs text-[#8d97ab]">{u.created_at?.slice(0, 10) || "—"}</td>
+                <td className="whitespace-nowrap text-xs text-[#5f6a7d]">{u.created_at?.slice(0, 10) || "—"}</td>
                 <td>
                   <div className="flex justify-end gap-0.5">
                     <button type="button" onClick={() => setModal({ ...u, password: "" })} className="btn btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" /></button>
@@ -88,7 +88,7 @@ export default function UserManager({ users, currentUserId }: { users: URow[]; c
           <form onSubmit={submit} className="w-full max-w-md rounded-2xl bg-[#fffdf8] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-[#1f2a44]">{modal.id ? "Ubah Pengguna" : "Tambah Pengguna"}</h3>
-              <button type="button" onClick={() => setModal(null)} className="text-[#8d97ab] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setModal(null)} className="text-[#5f6a7d] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div className="col-span-2"><label className="label">Nama lengkap</label><input className="input" value={modal.name || ""} onChange={(e) => setModal({ ...modal, name: e.target.value })} required /></div>
@@ -100,7 +100,7 @@ export default function UserManager({ users, currentUserId }: { users: URow[]; c
                   {ROLES.map((r) => (
                     <label key={r.value} className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-xs transition ${modal.role === r.value ? "border-[#a63d28] bg-[#faf0eb]" : "border-[#1f2a44]/10 bg-white"}`}>
                       <input type="radio" name="role" checked={modal.role === r.value} onChange={() => setModal({ ...modal, role: r.value })} className="mt-0.5" />
-                      <span><b className="text-[#1f2a44]">{r.label}</b><span className="block text-[11px] text-[#6b7488]">{r.desc}</span></span>
+                      <span><b className="text-[#1f2a44]">{r.label}</b><span className="block text-[11px] text-[#5b6478]">{r.desc}</span></span>
                     </label>
                   ))}
                 </div>

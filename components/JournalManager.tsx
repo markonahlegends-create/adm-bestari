@@ -78,7 +78,7 @@ export default function JournalManager({ journals, accounts, from, to, sources }
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-[#1f2a44]/8 px-4 py-3">
         <input type="date" className="input !w-auto !py-2" value={from} onChange={(e) => setFilter("from", e.target.value)} aria-label="Dari tanggal" />
-        <span className="text-xs text-[#8d97ab]">s.d.</span>
+        <span className="text-xs text-[#5f6a7d]">s.d.</span>
         <input type="date" className="input !w-auto !py-2" value={to} onChange={(e) => setFilter("to", e.target.value)} aria-label="Sampai tanggal" />
         <select className="select !w-auto !py-2" onChange={(e) => setFilter("source", e.target.value)} defaultValue="">
           <option value="">Semua sumber</option>
@@ -92,7 +92,7 @@ export default function JournalManager({ journals, accounts, from, to, sources }
         {journals.map((j) => (
           <div key={j.id}>
             <button type="button" onClick={() => setOpen(open === j.id ? null : j.id)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-[#faf7f0]">
-              {open === j.id ? <ChevronDown className="h-4 w-4 text-[#8d97ab]" /> : <ChevronRight className="h-4 w-4 text-[#8d97ab]" />}
+              {open === j.id ? <ChevronDown className="h-4 w-4 text-[#5f6a7d]" /> : <ChevronRight className="h-4 w-4 text-[#5f6a7d]" />}
               <span className="w-[86px] shrink-0 text-xs font-bold text-[#1f2a44]">{formatDateShort(j.je_date)}</span>
               <span className="hidden w-[86px] shrink-0 font-mono text-[11px] font-bold text-[#a63d28] sm:block">{j.je_no}</span>
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#1f2a44]">{j.memo}</span>
@@ -116,7 +116,7 @@ export default function JournalManager({ journals, accounts, from, to, sources }
                         <tr key={l.id}>
                           <td className="font-mono text-[11px] font-bold text-[#a63d28]">{l.account_code}</td>
                           <td className="text-xs font-semibold">{l.account_name}</td>
-                          <td className="text-xs text-[#6b7488]">{l.memo || "—"}</td>
+                          <td className="text-xs text-[#5b6478]">{l.memo || "—"}</td>
                           <td className="num">{Number(l.debit) > 0 ? formatRp(l.debit) : "—"}</td>
                           <td className="num">{Number(l.credit) > 0 ? formatRp(l.credit) : "—"}</td>
                         </tr>
@@ -124,7 +124,7 @@ export default function JournalManager({ journals, accounts, from, to, sources }
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td colSpan={3}>Total {j.ref ? <span className="font-normal text-[#6b7488]">· Ref {j.ref}</span> : null}</td>
+                        <td colSpan={3}>Total {j.ref ? <span className="font-normal text-[#5b6478]">· Ref {j.ref}</span> : null}</td>
                         <td className="num">{formatRp(j.lines.reduce((s, l) => s + Number(l.debit), 0))}</td>
                         <td className="num">{formatRp(j.lines.reduce((s, l) => s + Number(l.credit), 0))}</td>
                       </tr>
@@ -142,9 +142,9 @@ export default function JournalManager({ journals, accounts, from, to, sources }
           <form onSubmit={submit} className="my-8 w-full max-w-2xl rounded-2xl bg-[#fffdf8] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-[#1f2a44]">Jurnal Umum Manual</h3>
-              <button type="button" onClick={() => setModal(false)} className="text-[#8d97ab] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setModal(false)} className="text-[#5f6a7d] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
             </div>
-            <p className="mt-0.5 text-xs text-[#6b7488]">Untuk penyesuaian (accrual, koreksi, reklasifikasi). Total debit harus sama dengan total kredit.</p>
+            <p className="mt-0.5 text-xs text-[#5b6478]">Untuk penyesuaian (accrual, koreksi, reklasifikasi). Total debit harus sama dengan total kredit.</p>
             <div className="mt-4 grid grid-cols-3 gap-3">
               <div>
                 <label className="label">Tanggal</label>

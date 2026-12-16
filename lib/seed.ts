@@ -2,7 +2,7 @@
 //  Seed data awal: perusahaan, user super admin, COA, brand,
 //  kontak, produk, iklan, dan transaksi contoh yang koheren.
 // ─────────────────────────────────────────────────────────────
-import { run, get, tx, hashPassword, settingSet, nextNumber } from "./db";
+import { run, get, tx, hashPassword, settingSet, nextNumber, DB_SCHEMA } from "./db";
 import { COA_SEED } from "./coa";
 import { DEFAULT_BRANDS, BRAND_KEYS } from "./brands";
 import {
@@ -16,6 +16,7 @@ import {
 import { addMonths } from "./dates";
 import type { InvoiceItem } from "./types";
 import { MOMENT_PACKAGES, MOMENT_PRODUCTS } from "./momentPackages";
+import { DEFAULT_POSTERS } from "./posters";
 
 function iso(d: Date) {
   return d.toISOString().slice(0, 10);
@@ -44,7 +45,7 @@ export async function runSeed(): Promise<void> {
       "alvarendrakusumah1804@gmail.com",
       "https://bestari-kids.vercel.app",
       "2026",
-      "Alvarendra Kusumah",
+      "Indra Kusumah",
       "Direktur Utama",
       "Bank BCA",
       "1234567890",
@@ -186,6 +187,7 @@ export async function runSeed(): Promise<void> {
       ["swara-bestari", "native", "Native “Mata Surat”", "Feed editorial", "Native / 100%", 0, 0, 1_750_000, "Ditulis tim redaksi, disetujui mitra. Berlabel “Mata Surat”."],
       ["swara-bestari", "compact", "Compact Card · grid kanal", "Grid kanal", "320 × 220", 320, 220, 300_000, "Kartu dalam grid kanal, menyatu dengan tata letak editorial."],
       ["swara-bestari", "newsletter", "Newsletter · Surat Swara (email)", "Newsletter", "600 × 200", 600, 200, 850_000, "Slot di surat kabar email Surat Swara."],
+      ["swara-bestari", "poster_carousel", "Poster · carousel beranda (setelah Kronik)", "Beranda", "928 × 1009", 928, 1009, 0, "Carousel iklan poster di beranda Swara Bestari, setelah bagian Kronik. Gambar tampil utuh (rasio ±0,92:1); tarif fleksibel per kesepakatan (hubungi tim iklan), belum termasuk harga baku."],
     ];
     for (let i = 0; i < slots.length; i++) {
       const sl = slots[i];
@@ -608,4 +610,74 @@ export async function ensureMomentCatalog(): Promise<void> {
     changed = true;
   }
   if (changed) await settingSet("moment_catalog_version", "1");
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Katalog slot tambahan — idempoten, dijalankan setiap koneksi DB
+//  dibuka. Slot yang belum dikenal (mis. ditambahkan setelah rilis
+//  awal, seperti carousel poster Swara Bestari) disisipkan otomatis
+//  ke database lama tanpa menyentuh slot yang sudah ada.
+// ─────────────────────────────────────────────────────────────
+const EXTRA_SLOTS: [string, string, string, string, string, number, number, number, string][] = [
+  ["swara-bestari", "poster_carousel", "Poster · carousel beranda (setelah Kronik)", "Beranda", "928 × 1009", 928, 1009, 0, "Carousel iklan poster di beranda Swara Bestari, setelah bagian Kronik. Gambar tampil utuh (rasio ±0,92:1); tarif fleksibel per kesepakatan (hubungi tim iklan), belum termasuk harga baku."],
+];
+
+export async function ensureSlotCatalog(): Promise<void> {
+  const seeded = await get<{ value: string }>("SELECT value FROM settings WHERE key = 'seeded'");
+  if (seeded?.value !== "1") return; // runSeed mengisi semuanya sekaligus
+  let changed = false;
+  for (const sl of EXTRA_SLOTS) {
+    const exists = await get<{ id: number }>("SELECT id FROM ad_slots WHERE brand = ? AND code = ?", sl[0], sl[1]);
+    if (exists) continue;
+    const maxSort = (await get<{ m: number }>("SELECT COALESCE(MAX(sort), 0) AS m FROM ad_slots WHERE brand = ?", sl[0]))?.m ?? 0;
+    await run(
+      "INSERT INTO ad_slots (brand, code, name, placement, size, width, height, rate, unit, active, sort, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '/ bulan', 1, ?, ?)",
+      sl[0], sl[1], sl[2], sl[3], sl[4], sl[5], sl[6], sl[7], Number(maxSort) + 1, sl[8]
+    );
+    changed = true;
+  }
+  if (changed) await settingSet("slot_catalog_version", "1");
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Katalog iklan poster — idempoten, dijalankan setiap koneksi DB
+//  dibuka. Tabel dibuat di sini karena migrate() melewati DDL bila
+//  tabel inti sudah ada (database lama seperti produksi).
+//  Dua poster bawaan = poster yang sedang tayang di situs Swara
+//  Bestari (carousel beranda, setelah Kronik).
+// ─────────────────────────────────────────────────────────────
+export async function ensurePosterTable(): Promise<void> {
+  await run(
+    `CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.poster_ads (
+      id SERIAL PRIMARY KEY,
+      brand TEXT NOT NULL DEFAULT 'swara-bestari',
+      name TEXT NOT NULL DEFAULT '',
+      image TEXT NOT NULL DEFAULT '',
+      href TEXT NOT NULL DEFAULT '',
+      active INTEGER NOT NULL DEFAULT 1,
+      sort INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT ''
+    )`
+  );
+  await run(`CREATE INDEX IF NOT EXISTS idx_poster_ads_brand ON ${DB_SCHEMA}.poster_ads(brand, sort)`);
+}
+
+export async function ensurePosterCatalog(): Promise<void> {
+  await ensurePosterTable();
+
+  const seeded = await get<{ value: string }>("SELECT value FROM settings WHERE key = 'seeded'");
+  if (seeded?.value !== "1") return; // runSeed mengisi semuanya; katalog disusulkan di boot berikutnya
+  const flag = await get<{ value: string }>("SELECT value FROM settings WHERE key = 'poster_catalog_seeded'");
+  if (flag?.value === "1") return;
+  const cnt = await get<{ n: number }>("SELECT count(*)::int AS n FROM poster_ads");
+  if (Number(cnt?.n ?? 0) === 0) {
+    let sort = 1;
+    for (const p of DEFAULT_POSTERS) {
+      await run(
+        "INSERT INTO poster_ads (brand, name, image, href, active, sort, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        p.brand, p.name, p.image, p.href, p.active, sort++, new Date().toISOString()
+      );
+    }
+  }
+  await settingSet("poster_catalog_seeded", "1");
 }

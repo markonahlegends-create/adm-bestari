@@ -90,7 +90,7 @@ export function KopBestariKids({ brand, compact = false }: { brand: Brand; compa
           )}
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-[8px] font-extrabold uppercase tracking-[0.2em]" style={{ color: "#8a93a8" }}>
+          <p className="text-[8px] font-extrabold uppercase tracking-[0.2em]" style={{ color: "#5f6a7d" }}>
             Redaksi
           </p>
           {splitContact(brand).slice(0, 3).map((line) => (
@@ -140,10 +140,10 @@ export function KopSwaraBestari({ brand, compact = false }: { brand: Brand; comp
         </div>
 
         <div className="min-w-0 flex-1 text-center">
-          <p className="font-sb-sans text-[8px] font-semibold uppercase tracking-[0.44em]" style={{ color: "#8e6a2a" }}>
+          <p className="font-sb-sans text-[8px] font-semibold uppercase tracking-[0.44em]" style={{ color: "#7d5c22" }}>
             Majalah Digital Seni, Kebudayaan &amp; Pemikiran
           </p>
-          <h1 className="font-sb-display mt-1 text-[37px] font-semibold uppercase leading-none tracking-[0.13em]" style={{ color: "#8e6a2a" }}>
+          <h1 className="font-sb-display mt-1 text-[37px] font-semibold uppercase leading-none tracking-[0.13em]" style={{ color: "#7d5c22" }}>
             Swara Bestari
           </h1>
           <div className="mx-auto mt-1.5 flex w-fit items-center gap-2.5">
@@ -161,7 +161,7 @@ export function KopSwaraBestari({ brand, compact = false }: { brand: Brand; comp
         </div>
 
         <div className="shrink-0 text-right">
-          <p className="font-sb-sans text-[7.5px] font-semibold uppercase tracking-[0.26em]" style={{ color: "#8e6a2a" }}>
+          <p className="font-sb-sans text-[7.5px] font-semibold uppercase tracking-[0.26em]" style={{ color: "#7d5c22" }}>
             Sekretariat Redaksi
           </p>
           {splitContact(brand).slice(0, 3).map((line) => (
@@ -197,6 +197,9 @@ export function Kop({ brand, compact = false }: { brand: Brand; compact?: boolea
   return brand.key === "swara-bestari" ? <KopSwaraBestari brand={brand} compact={compact} /> : <KopBestariKids brand={brand} compact={compact} />;
 }
 
+// Nama penandatangan yang memakai berkas tanda tangan pindaian (huruf kecil).
+const DIRECTOR_SIGNATURE_NAMES = ["indra kusumah"];
+
 // Tanda tangan + cap (dipakai di surat, invoice, kuitansi, proposal)
 export function SignatureBlock({
   brand,
@@ -218,9 +221,11 @@ export function SignatureBlock({
   const isKids = brand.key !== "swara-bestari";
   const name = signerName || brand.signerName;
   const title = signerTitle || brand.signerTitle;
-  const accent = isKids ? "#a63d28" : "#8e6a2a";
+  const accent = isKids ? "#a63d28" : "#7d5c22";
   const ink = isKids ? "#1f2a44" : "#14120f";
   const seal = isKids ? "#a63d28" : "#8e6a2a";
+  // Tanda tangan pindaian Direktur Utama dipakai bila penandatangan adalah beliau.
+  const useDirectorSign = DIRECTOR_SIGNATURE_NAMES.includes(name.trim().toLowerCase());
   return (
     <div className="relative inline-block text-center" style={{ minWidth: compact ? 168 : 208 }}>
       {place && date && (
@@ -261,23 +266,32 @@ export function SignatureBlock({
             </text>
           </svg>
         )}
-        <svg viewBox="0 0 180 72" className="absolute inset-0 h-full w-full" aria-hidden="true">
-          <path
-            d="M18 50 C 30 22, 40 16, 50 30 C 56 40, 60 46, 68 34 C 74 24, 78 20, 84 34 C 90 48, 98 50, 106 38 C 114 26, 122 24, 132 38 C 140 50, 152 46, 164 30"
-            fill="none"
-            stroke={ink}
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity=".9"
+        {useDirectorSign ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src="/signatures/ttd-direktur.png"
+            alt={`Tanda tangan ${name}`}
+            className="absolute inset-0 h-full w-full object-contain"
           />
-          <path d="M52 56 C 88 62, 128 56, 160 48" fill="none" stroke={ink} strokeWidth="1.5" strokeLinecap="round" opacity=".55" />
-        </svg>
+        ) : (
+          <svg viewBox="0 0 180 72" className="absolute inset-0 h-full w-full" aria-hidden="true">
+            <path
+              d="M18 50 C 30 22, 40 16, 50 30 C 56 40, 60 46, 68 34 C 74 24, 78 20, 84 34 C 90 48, 98 50, 106 38 C 114 26, 122 24, 132 38 C 140 50, 152 46, 164 30"
+              fill="none"
+              stroke={ink}
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity=".9"
+            />
+            <path d="M52 56 C 88 62, 128 56, 160 48" fill="none" stroke={ink} strokeWidth="1.5" strokeLinecap="round" opacity=".55" />
+          </svg>
+        )}
       </div>
       <p className={`text-[12px] font-bold ${isKids ? "font-bk-display" : "font-sb-display"}`} style={{ color: ink, textDecoration: "underline", textUnderlineOffset: 3 }}>
         {name}
       </p>
-      <p className="text-[9.5px]" style={{ color: "#6b7488" }}>
+      <p className="text-[9.5px]" style={{ color: "#5b6478" }}>
         {title}
       </p>
       {!isKids && <span className="mt-1 block h-px w-14 mx-auto" style={{ background: accent }} />}

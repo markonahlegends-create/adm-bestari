@@ -1,12 +1,12 @@
 import type { Brand, Company } from "@/lib/types";
 
-export function Footer({ brand, company }: { brand: Brand; company: Company }) {
+export function Footer({ brand, company, flow = false }: { brand: Brand; company: Company; flow?: boolean }) {
   const isKids = brand.key !== "swara-bestari";
-  const accent = isKids ? "#a63d28" : "#8e6a2a";
+  const accent = isKids ? "#a63d28" : "#7d5c22";
   const ink = isKids ? "#1f2a44" : "#14120f";
   const contact = [brand.address, brand.phone, brand.email, brand.website.replace(/^https?:\/\//, "")].filter(Boolean).join("  ·  ");
   return (
-    <footer className="absolute inset-x-0 bottom-0">
+    <footer className={flow ? "relative mt-auto w-full shrink-0" : "absolute inset-x-0 bottom-0"}>
       {/* Ornamen bawah */}
       {isKids ? (
         <svg viewBox="0 0 800 34" preserveAspectRatio="none" className="block h-[26px] w-full" aria-hidden="true">
@@ -28,7 +28,7 @@ export function Footer({ brand, company }: { brand: Brand; company: Company }) {
         </div>
       )}
       <div className="px-8 pb-4 pt-1 text-center" style={{ background: isKids ? "rgba(31,42,68,.04)" : "rgba(20,18,15,.05)" }}>
-        <p className={`text-[8.5px] font-semibold leading-snug ${isKids ? "" : "font-sb-sans tracking-[0.03em]"}`} style={{ color: isKids ? "#3f4a63" : "#4a443a" }}>
+        <p className={`text-[8.5px] font-semibold leading-snug ${isKids ? "" : "font-sb-sans tracking-[0.03em]"}`} style={{ color: isKids ? "#2f3a50" : "#3d3830" }}>
           {brand.name} · {contact}
         </p>
         <p className="mt-0.5 text-[8px] font-bold uppercase tracking-[0.2em]" style={{ color: accent }}>

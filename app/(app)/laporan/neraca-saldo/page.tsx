@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
 
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b-2 border-[#1f2a44]/25 text-left text-[11px] uppercase tracking-wider text-[#6b7488]">
+              <tr className="border-b-2 border-[#1f2a44]/25 text-left text-[11px] uppercase tracking-wider text-[#5b6478]">
                 <th className="w-8 pb-2 text-center">No</th>
                 <th className="w-16 pb-2">Kode</th>
                 <th className="pb-2">Nama Akun</th>
@@ -48,7 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             <tbody className="divide-y divide-[#1f2a44]/5">
               {rows.map((r, i) => (
                 <tr key={r.code}>
-                  <td className="text-center text-[11px] text-[#8d97ab]">{i + 1}</td>
+                  <td className="text-center text-[11px] text-[#5f6a7d]">{i + 1}</td>
                   <td className="font-mono text-[11px] font-bold text-[#a63d28]">{r.code}</td>
                   <td className="font-medium text-[#1f2a44]">{r.name}</td>
                   <td className="num">{r.debit ? formatRp(r.debit) : "—"}</td>

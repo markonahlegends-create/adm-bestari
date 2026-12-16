@@ -69,7 +69,7 @@ export default function TransactionForm({
 
   return (
     <>
-      <div className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-[#1f2a44]/10 bg-[#fbf7f0]/95 px-4 py-3 backdrop-blur lg:px-7">
+      <div className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-[#1f2a44]/10 bg-[#fbf7f0] px-4 py-3 lg:px-7">
         <Link href="/keuangan/transaksi" className="btn btn-ghost btn-sm"><ChevronLeft className="h-4 w-4" /> Transaksi</Link>
         <p className="flex-1 truncate text-sm font-extrabold text-[#1f2a44]">{isNew ? "Catat Transaksi Baru" : `Ubah ${trx.trx_no ?? "Transaksi"}`}</p>
       </div>
@@ -94,7 +94,7 @@ export default function TransactionForm({
             <div>
               <label className="label">Jumlah (Rp)</label>
               <input type="number" className="input" value={form.amount} onChange={(e) => set({ amount: Number(e.target.value) })} min={1} required />
-              {form.amount > 0 && <p className="mt-1 text-[11px] italic text-[#6b7488]">{formatRp(form.amount)}</p>}
+              {form.amount > 0 && <p className="mt-1 text-[11px] italic text-[#5b6478]">{formatRp(form.amount)}</p>}
             </div>
             <div>
               <label className="label">{kind === "expense" ? "Akun beban" : "Akun pendapatan"}</label>

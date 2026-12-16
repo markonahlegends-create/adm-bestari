@@ -29,16 +29,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       <div className="rounded-b-lg border border-t-0 border-[#1f2a44]/12">
         {grp(rows).map(([group, items]) => (
           <div key={group}>
-            <p className="bg-[#faf7f0] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#6b7488]">{group}</p>
+            <p className="bg-[#faf7f0] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#5b6478]">{group}</p>
             {items.map((r) => (
               <div key={r.code} className="flex items-center justify-between border-t border-[#1f2a44]/5 px-3 py-1.5 text-sm">
-                <span className="flex items-center gap-2"><span className="font-mono text-[10px] text-[#8d97ab]">{r.code}</span><span className="font-medium text-[#1f2a44]">{r.name}</span></span>
+                <span className="flex items-center gap-2"><span className="font-mono text-[10px] text-[#5f6a7d]">{r.code}</span><span className="font-medium text-[#1f2a44]">{r.name}</span></span>
                 <span className="tabular-nums font-semibold text-[#1f2a44]">{formatRp(r.amount)}</span>
               </div>
             ))}
           </div>
         ))}
-        {rows.length === 0 && <p className="px-3 py-3 text-center text-xs italic text-[#8d97ab]">Tidak ada saldo.</p>}
+        {rows.length === 0 && <p className="px-3 py-3 text-center text-xs italic text-[#5f6a7d]">Tidak ada saldo.</p>}
       </div>
     </div>
   );
@@ -75,16 +75,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
                 <span>Total Kewajiban</span><span className="tabular-nums">{formatRp(bs.totalLiabilities)}</span>
               </div>
 
-              <div className="mb-1 rounded-t-lg bg-[#b08736] px-3 py-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-white">
+              <div className="mb-1 rounded-t-lg bg-[#7d5c22] px-3 py-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-white">
                 <div className="flex items-center justify-between"><span>Ekuitas</span><span className="tabular-nums">{formatRp(bs.totalEquity)}</span></div>
               </div>
               <div className="rounded-b-lg border border-t-0 border-[#1f2a44]/12">
                 {grp(bs.equity).map(([group, items]) => (
                   <div key={group}>
-                    <p className="bg-[#faf7f0] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#6b7488]">{group}</p>
+                    <p className="bg-[#faf7f0] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#5b6478]">{group}</p>
                     {items.map((r) => (
                       <div key={r.code} className="flex items-center justify-between border-t border-[#1f2a44]/5 px-3 py-1.5 text-sm">
-                        <span className="flex items-center gap-2"><span className="font-mono text-[10px] text-[#8d97ab]">{r.code}</span><span className="font-medium text-[#1f2a44]">{r.name}</span></span>
+                        <span className="flex items-center gap-2"><span className="font-mono text-[10px] text-[#5f6a7d]">{r.code}</span><span className="font-medium text-[#1f2a44]">{r.name}</span></span>
                         <span className="tabular-nums font-semibold text-[#1f2a44]">{formatRp(r.amount)}</span>
                       </div>
                     ))}

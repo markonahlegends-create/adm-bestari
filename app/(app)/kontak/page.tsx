@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
     <>
       <PageTop title="Kontak" subtitle="Pelanggan, mitra iklan, dan vendor" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader title="Kontak" desc="Database pelanggan, mitra kerja sama, dan vendor. Saldo piutang dan utang dihitung otomatis dari dokumen." actions={<Link href="/kontak/baru" className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Tambah Kontak</Link>} />
+        <PageHeader hideTitle title="Kontak" desc="Database pelanggan, mitra kerja sama, dan vendor. Saldo piutang dan utang dihitung otomatis dari dokumen." actions={<Link href="/kontak/baru" className="btn btn-brand btn-sm"><Plus className="h-4 w-4" /> Tambah Kontak</Link>} />
 
         <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Total kontak" value={String(contacts.length)} tone="navy" icon={<Users className="h-4 w-4" />} />
@@ -56,14 +56,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
                 <tbody>
                   {contacts.map((c) => (
                     <tr key={c.id}>
-                      <td className="font-mono text-[11px] font-bold text-[#8d97ab]">{c.code}</td>
-                      <td><Link href={`/kontak/${c.id}`} className="font-bold text-[#1f2a44] hover:text-[#a63d28]">{c.name}</Link>{c.city ? <span className="block text-[11px] text-[#8d97ab]">{c.city}</span> : null}</td>
+                      <td className="font-mono text-[11px] font-bold text-[#5f6a7d]">{c.code}</td>
+                      <td><Link href={`/kontak/${c.id}`} className="font-bold text-[#1f2a44] hover:text-[#a63d28]">{c.name}</Link>{c.city ? <span className="block text-[11px] text-[#5f6a7d]">{c.city}</span> : null}</td>
                       <td className="max-w-[200px] truncate text-sm">{c.company_name || "—"}</td>
                       <td className="max-w-[200px] text-xs text-[#5b6478]"><span className="block truncate">{c.email || "—"}</span><span className="block truncate">{c.phone}</span></td>
                       <td><span className={`badge ${c.type === "customer" ? "badge-green" : c.type === "vendor" ? "badge-sky" : "badge-gold"}`}>{c.type === "customer" ? "Pelanggan" : c.type === "vendor" ? "Vendor" : "Pelanggan & Vendor"}</span></td>
                       <td className="num text-xs font-semibold text-[#1f2a44]">{c.receivable > 0 ? formatRp(c.receivable) : "—"}</td>
                       <td className="num text-xs font-semibold text-rose-600">{c.payable > 0 ? formatRp(c.payable) : "—"}</td>
-                      <td className="num text-xs text-[#8d97ab]">{c.docs}</td>
+                      <td className="num text-xs text-[#5f6a7d]">{c.docs}</td>
                       <td><Link href={`/kontak/${c.id}`} className="btn btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" /> Ubah</Link></td>
                     </tr>
                   ))}

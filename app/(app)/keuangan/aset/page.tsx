@@ -28,7 +28,7 @@ export default async function Page() {
     <>
       <PageTop title="Aset Tetap" subtitle="Kartu aset, penyusutan garis lurus otomatis, dan nilai buku" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader title="Aset Tetap" desc="Catat perolehan aset (kamera, laptop, perabot) dan jalankan penyusutan bulanan — jurnal beban penyusutan dan akumulasi dibuat otomatis." />
+        <PageHeader hideTitle title="Aset Tetap" desc="Catat perolehan aset (kamera, laptop, perabot) dan jalankan penyusutan bulanan — jurnal beban penyusutan dan akumulasi dibuat otomatis." />
         <div className="grid gap-3.5 sm:grid-cols-3">
           <StatCard label="Harga perolehan" value={formatRp(totalCost, { compact: true })} hint={`${rows.length} aset terdaftar`} tone="navy" icon={<Landmark className="h-4 w-4" />} />
           <StatCard label="Akumulasi penyusutan" value={formatRp(totalAccum, { compact: true })} tone="brand" icon={<TrendingDown className="h-4 w-4" />} />

@@ -44,7 +44,7 @@ export default async function Page() {
 
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b-2 border-[#1f2a44]/25 text-left text-[11px] uppercase tracking-wider text-[#6b7488]">
+              <tr className="border-b-2 border-[#1f2a44]/25 text-left text-[11px] uppercase tracking-wider text-[#5b6478]">
                 <th className="pb-2">No. Invoice</th>
                 <th className="pb-2">Pelanggan</th>
                 <th className="pb-2">Brand</th>
@@ -61,7 +61,7 @@ export default async function Page() {
                 b.rows.length === 0 ? null : (
                   <>
                     <tr key={b.label} className="bg-[#f4efe4]/80">
-                      <td colSpan={9} className="!py-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#6b7488]">{b.label} · {b.rows.length} invoice · {formatRp(b.rows.reduce((s, r) => s + r.outstanding, 0))}</td>
+                      <td colSpan={9} className="!py-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">{b.label} · {b.rows.length} invoice · {formatRp(b.rows.reduce((s, r) => s + r.outstanding, 0))}</td>
                     </tr>
                     {b.rows.map((r) => (
                       <tr key={r.id}>
@@ -79,7 +79,7 @@ export default async function Page() {
                   </>
                 )
               )}
-              {rows.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-xs italic text-[#8d97ab]">Tidak ada piutang — semua invoice sudah lunas. 🎉</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-xs italic text-[#5f6a7d]">Tidak ada piutang — semua invoice sudah lunas. 🎉</td></tr>}
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-[#1f2a44] bg-[#1f2a44] text-white">

@@ -19,7 +19,7 @@ export default async function Page() {
     <>
       <PageTop title="Produk & Layanan" subtitle="Katalog slot iklan, paket, event, buku, dan merchandise" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader title="Produk & Layanan" desc="Item di sini bisa dipilih langsung saat membuat invoice, penawaran, nota, dan faktur pembelian. Stok produk fisik berkurang otomatis saat invoice diterbitkan." />
+        <PageHeader hideTitle title="Produk & Layanan" desc="Item di sini bisa dipilih langsung saat membuat invoice, penawaran, nota, dan faktur pembelian. Stok produk fisik berkurang otomatis saat invoice diterbitkan." />
         <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Total item" value={String(products.length)} tone="navy" icon={<Layers className="h-4 w-4" />} />
           <StatCard label="Jasa & paket" value={String(jasa.length)} hint="Slot iklan, paket, event" tone="sky" icon={<Package className="h-4 w-4" />} />

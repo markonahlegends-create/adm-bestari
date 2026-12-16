@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { runSeed, ensureMomentCatalog } from "./seed";
+import { runSeed, ensureMomentCatalog, ensureSlotCatalog, ensurePosterTable, ensurePosterCatalog } from "./seed";
 
 // ─────────────────────────────────────────────────────────────
 //  Adm Bestari — Lapisan Basis Data (PostgreSQL / Supabase)
@@ -27,7 +27,7 @@ export interface RunResult {
 const TABLES = [
   "settings", "counters", "users", "company", "brands", "contacts", "products", "accounts", "taxes",
   "documents", "payments", "transactions", "journals", "journal_lines", "letters", "assets",
-  "ledgers", "ad_slots", "packages", "ad_deals", "activity_log",
+  "ledgers", "ad_slots", "packages", "ad_deals", "activity_log", "poster_ads",
 ];
 const TABLES_WITH_ID = new Set(TABLES.filter((t) => !["settings", "counters", "brands"].includes(t)));
 
@@ -466,6 +466,18 @@ CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.ad_deals (
   created_at TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.poster_ads (
+  id SERIAL PRIMARY KEY,
+  brand TEXT NOT NULL DEFAULT 'swara-bestari',
+  name TEXT NOT NULL DEFAULT '',
+  image TEXT NOT NULL DEFAULT '',
+  href TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_poster_ads_brand ON ${DB_SCHEMA}.poster_ads(brand, sort);
+
 CREATE TABLE IF NOT EXISTS ${DB_SCHEMA}.activity_log (
   id SERIAL PRIMARY KEY,
   "user" TEXT NOT NULL DEFAULT '',
@@ -545,8 +557,11 @@ export async function ensureDb(): Promise<void> {
       if (st.kind === "pg") await initPg(st);
       else await initPglite(st);
       await migrate(st);
+      await ensurePosterTable(); // tabel baru di DB lama (migrate melewati DDL bila tabel inti ada)
       await seedIfEmpty(st);
       await ensureMomentCatalog();
+      await ensureSlotCatalog();
+      await ensurePosterCatalog();
     }).catch((e) => {
       st.ready = undefined;
       throw e;

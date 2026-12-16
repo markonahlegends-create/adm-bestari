@@ -75,7 +75,7 @@ export default async function LoginPage() {
             </p>
           </div>
 
-          <p className="mt-6 text-center text-[11px] text-[#8a92a3]">
+          <p className="mt-6 text-center text-[11px] text-[#5f6a7d]">
             <Link href="/" className="underline decoration-dotted underline-offset-4 hover:text-[#1f2a44]">
               Kembali ke beranda aplikasi
             </Link>

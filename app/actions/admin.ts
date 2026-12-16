@@ -7,6 +7,7 @@ import { run, get, all, hashPassword, logActivity } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
 import { saveBrand, getBrand, setSetting } from "@/lib/queries";
 import { MOMENT_BY_NAME } from "@/lib/momentPackages";
+import { validasiPosterInput, BATAS_POSTER } from "@/lib/posters";
 import type { BrandKey } from "@/lib/types";
 
 // ── Profil perusahaan (CRUD oleh super admin)
@@ -276,6 +277,40 @@ async function deleteAdDeal_impl(id: number) {
   revalidatePath("/iklan");
 }
 
+// ── Iklan poster (carousel beranda situs, setelah Kronik)
+// Aturan sama dengan situs SWARA-BESTARI: maks 50 poster, gambar /img/… atau
+// URL https, tautan http/https, poster aktif wajib nama + gambar.
+async function savePosterAd_impl(input: { id?: number; brand: string; name: string; image: string; href: string; active: boolean; sort: number }) {
+  const session = await requireSession();
+  const brand = input.brand === "bestari-kids" ? "bestari-kids" : "swara-bestari";
+  const clean = validasiPosterInput(input);
+  if (!input.id) {
+    const cnt = await get<{ n: number }>("SELECT count(*)::int AS n FROM poster_ads");
+    if (Number(cnt?.n ?? 0) >= BATAS_POSTER) throw new Error(`Maksimal ${BATAS_POSTER} poster.`);
+  }
+  if (input.id) {
+    await run(
+      "UPDATE poster_ads SET brand=?, name=?, image=?, href=?, active=?, sort=? WHERE id=?",
+      brand, clean.name, clean.image, clean.href, input.active ? 1 : 0, Number(input.sort) || 0, input.id
+    );
+  } else {
+    const maxSort = (await get<{ m: number }>("SELECT COALESCE(MAX(sort), 0) AS m FROM poster_ads WHERE brand = ?", brand))?.m ?? 0;
+    await run(
+      "INSERT INTO poster_ads (brand, name, image, href, active, sort, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      brand, clean.name, clean.image, clean.href, input.active ? 1 : 0, Number(input.sort) || Number(maxSort) + 1, new Date().toISOString()
+    );
+  }
+  await logActivity(session.username, input.id ? "ubah poster" : "tambah poster", clean.name || "(tanpa nama)");
+  revalidatePath("/iklan");
+}
+
+async function deletePosterAd_impl(id: number) {
+  const session = await requireSession();
+  await run("DELETE FROM poster_ads WHERE id = ?", id);
+  await logActivity(session.username, "hapus poster", String(id));
+  revalidatePath("/iklan");
+}
+
 // ── Pengaturan umum pajak default
 async function saveGeneralSetting_impl(key: string, value: string) {
   const session = await requireSession();
@@ -378,6 +413,14 @@ export async function saveAdDeal(...args: Parameters<typeof saveAdDeal_impl>) {
 
 export async function deleteAdDeal(...args: Parameters<typeof deleteAdDeal_impl>) {
   return act(() => deleteAdDeal_impl(...args));
+}
+
+export async function savePosterAd(...args: Parameters<typeof savePosterAd_impl>) {
+  return act(() => savePosterAd_impl(...args));
+}
+
+export async function deletePosterAd(...args: Parameters<typeof deletePosterAd_impl>) {
+  return act(() => deletePosterAd_impl(...args));
 }
 
 export async function saveGeneralSetting(...args: Parameters<typeof saveGeneralSetting_impl>) {

@@ -30,14 +30,14 @@ export default async function Page() {
     <>
       <PageTop title="Pengguna" subtitle="Manajemen akun dan hak akses aplikasi" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader title="Manajemen Pengguna" desc="Kelola akun, peran, dan status aktif. Minimal satu Super Admin aktif harus tersedia." />
+        <PageHeader hideTitle title="Manajemen Pengguna" desc="Kelola akun, peran, dan status aktif. Minimal satu Super Admin aktif harus tersedia." />
         <UserManager users={users} currentUserId={session?.id ?? 0} />
         <SectionCard title="Matriks Hak Akses" desc="Ringkasan izin per peran">
           <div className="grid gap-4 p-5 md:grid-cols-3">
             {[
               { icon: ShieldCheck, label: "Super Admin", cls: "bg-[#a63d28]", items: ["Semua modul & laporan", "Profil perusahaan & brand", "Manajemen pengguna", "Tutup buku tahunan", "Backup / ekspor data"] },
               { icon: Shield, label: "Admin", cls: "bg-[#2f6690]", items: ["Semua transaksi & dokumen", "Kontak, produk, iklan", "Surat & proposal", "Lihat laporan"] },
-              { icon: UserIcon, label: "Staf", cls: "bg-[#6b7488]", items: ["Buat & lihat dokumen", "Kontak & produk (lihat)", "Surat-menyurat", "Tanpa pengaturan"] },
+              { icon: UserIcon, label: "Staf", cls: "bg-[#5b6478]", items: ["Buat & lihat dokumen", "Kontak & produk (lihat)", "Surat-menyurat", "Tanpa pengaturan"] },
             ].map((r) => {
               const Icon = r.icon;
               return (

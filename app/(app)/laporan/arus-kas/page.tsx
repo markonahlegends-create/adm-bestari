@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
       <div className={`rounded-t-lg px-3 py-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-white ${tone}`}>{title}</div>
       <div className="rounded-b-lg border border-t-0 border-[#1f2a44]/12">
         {rows.length === 0 ? (
-          <p className="px-3 py-3 text-center text-xs italic text-[#8d97ab]">Tidak ada mutasi.</p>
+          <p className="px-3 py-3 text-center text-xs italic text-[#5f6a7d]">Tidak ada mutasi.</p>
         ) : (
           rows.map((r) => (
             <div key={r.label} className="flex items-center justify-between border-t border-[#1f2a44]/5 px-3 py-1.5 text-sm first:border-t-0">
@@ -72,7 +72,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
           <div className="mt-5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
             {accounts.map((a) => (
               <div key={a.code} className="rounded-lg border border-[#1f2a44]/10 bg-white px-3 py-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#8d97ab]">{a.name}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#5f6a7d]">{a.name}</p>
                 <p className="mt-0.5 text-sm font-extrabold tabular-nums text-[#1f2a44]">{formatRp(a.balance)}</p>
               </div>
             ))}

@@ -5,7 +5,7 @@ import { Printer, ArrowLeft } from "lucide-react";
 
 export default function PrintToolbar({ backHref, backLabel = "Kembali", title, children }: { backHref: string; backLabel?: string; title: string; children?: React.ReactNode }) {
   return (
-    <div className="no-print sticky top-0 z-40 border-b border-[#1f2a44]/10 bg-[#fbf7f0]/95 backdrop-blur">
+    <div className="no-print sticky top-0 z-40 border-b border-[#1f2a44]/10 bg-[#fbf7f0]">
       <div className="flex items-center gap-3 px-4 py-3 lg:px-7">
         <Link href={backHref} className="btn btn-ghost btn-sm">
           <ArrowLeft className="h-4 w-4" /> {backLabel}

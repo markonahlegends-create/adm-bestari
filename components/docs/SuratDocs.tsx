@@ -71,7 +71,7 @@ export function LetterSheet({
 }) {
   const isKids = brand.key !== "swara-bestari";
   const ink = isKids ? "#1f2a44" : "#14120f";
-  const accent = isKids ? "#a63d28" : "#8e6a2a";
+  const accent = isKids ? "#a63d28" : "#7d5c22";
   const meta = letter.meta || {};
   const tpl = LETTER_TYPES[letter.type] ?? LETTER_TYPES.surat_resmi;
   const paragraphs = (letter.body || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
@@ -88,7 +88,7 @@ export function LetterSheet({
         <div className="px-9 pt-6">
           <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: isKids ? "#d9cfbd" : "#c9b88e" }}>
             <span className={`text-[10px] font-bold uppercase tracking-[0.22em]`} style={{ color: accent }}>{brand.name}</span>
-            <span className="text-[9px]" style={{ color: "#7a7466" }}>Halaman lanjutan · {letter.letter_no}</span>
+            <span className="text-[9px]" style={{ color: "#5f5a4c" }}>Halaman lanjutan · {letter.letter_no}</span>
           </div>
         </div>
       )}
@@ -99,15 +99,15 @@ export function LetterSheet({
           <table className="border-collapse text-[10.5px]">
             <tbody>
               <tr>
-                <td className="w-[62px] py-[1px]" style={{ color: "#6b7488" }}>Nomor</td>
+                <td className="w-[62px] py-[1px]" style={{ color: "#5b6478" }}>Nomor</td>
                 <td className="py-[1px] font-bold">: {letter.letter_no}</td>
               </tr>
               <tr>
-                <td className="py-[1px]" style={{ color: "#6b7488" }}>Lampiran</td>
+                <td className="py-[1px]" style={{ color: "#5b6478" }}>Lampiran</td>
                 <td className="py-[1px]">: {lampiran || "—"}</td>
               </tr>
               <tr>
-                <td className="py-[1px]" style={{ color: "#6b7488" }}>Perihal</td>
+                <td className="py-[1px]" style={{ color: "#5b6478" }}>Perihal</td>
                 <td className="py-[1px] font-bold">: {letter.subject || "—"}</td>
               </tr>
             </tbody>
@@ -119,7 +119,7 @@ export function LetterSheet({
 
         {/* Alamat tujuan */}
         <div className="mt-5 text-[11px] leading-relaxed">
-          <p style={{ color: "#6b7488" }}>Kepada Yth.</p>
+          <p style={{ color: "#5b6478" }}>Kepada Yth.</p>
           <p className="font-bold">{letter.recipient || "—"}</p>
           {letter.recipient_address && <p className="whitespace-pre-line">{letter.recipient_address}</p>}
         </div>
@@ -130,7 +130,7 @@ export function LetterSheet({
           {paragraphs.map((p, i) => (
             <p key={i} className="whitespace-pre-line text-justify">{p}</p>
           ))}
-          {paragraphs.length === 0 && <p className="italic" style={{ color: "#8d97ab" }}>Isi surat belum ditulis.</p>}
+          {paragraphs.length === 0 && <p className="italic" style={{ color: "#5f6a7d" }}>Isi surat belum ditulis.</p>}
           <p className="whitespace-pre-line">{tpl.closing}</p>
         </div>
 
@@ -146,7 +146,7 @@ export function LetterSheet({
         </div>
 
         {tembusan && (
-          <div className="mt-5 text-[9.5px] leading-relaxed" style={{ color: "#6b7488" }}>
+          <div className="mt-5 text-[9.5px] leading-relaxed" style={{ color: "#5b6478" }}>
             <p className="font-bold">Tembusan:</p>
             {tembusan.split("\n").map((t, i) => (
               <p key={i}>{i + 1}. {t}</p>

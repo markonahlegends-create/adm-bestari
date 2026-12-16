@@ -87,7 +87,7 @@ export default function AssetManager({ assets, accounts }: { assets: AssetRow[];
               <tr key={a.id}>
                 <td>
                   <p className="font-bold text-[#1f2a44]">{a.name}</p>
-                  <p className="text-[11px] text-[#8d97ab]">{a.category} · akun {a.account_code}</p>
+                  <p className="text-[11px] text-[#5f6a7d]">{a.category} · akun {a.account_code}</p>
                 </td>
                 <td className="whitespace-nowrap text-xs">{formatDateShort(a.purchase_date)}</td>
                 <td className="num">{formatRp(a.cost)}</td>
@@ -120,7 +120,7 @@ export default function AssetManager({ assets, accounts }: { assets: AssetRow[];
           <form onSubmit={submit} className="w-full max-w-lg rounded-2xl bg-[#fffdf8] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-[#1f2a44]">{modal.id ? "Ubah Aset" : "Tambah Aset Tetap"}</h3>
-              <button type="button" onClick={() => setModal(null)} className="text-[#8d97ab] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setModal(null)} className="text-[#5f6a7d] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div className="col-span-2">

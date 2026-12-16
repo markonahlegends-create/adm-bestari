@@ -66,7 +66,7 @@ export default function BackupPanel({ isSuper }: { isSuper: boolean }) {
       </div>
       {msg && <p className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><CheckCircle2 className="h-4 w-4" /> {msg}</p>}
       {err && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{err}</p>}
-      <p className="text-[11px] leading-relaxed text-[#8d97ab]">
+      <p className="text-[11px] leading-relaxed text-[#5f6a7d]">
         File backup berisi seluruh tabel: perusahaan, brand, kontak, produk, akun, dokumen, pembayaran, transaksi, jurnal, surat, aset, media iklan, slot, paket, dan pengaturan.
         Simpan di tempat aman — file ini memuat data keuangan lengkap.
       </p>

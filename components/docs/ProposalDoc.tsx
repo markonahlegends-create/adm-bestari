@@ -40,7 +40,7 @@ interface Props {
 
 export const SLOT_BADGE = {
   bestari: { bg: "#a63d28", fg: "#fff8f0", soft: "#f7e4d8", ink: "#1f2a44", line: "#c9a08f" },
-  swara: { bg: "#8e6a2a", fg: "#fbf8f1", soft: "#efe2c4", ink: "#14120f", line: "#b89e66" },
+  swara: { bg: "#7d5c22", fg: "#fbf8f1", soft: "#efe2c4", ink: "#14120f", line: "#b89e66" },
 };
 
 function SlotBox({
@@ -66,7 +66,7 @@ function SlotBox({
     return (
       <div
         className={`flex items-center justify-center border border-dashed text-center ${className}`}
-        style={{ borderColor: "rgba(120,110,90,.35)", color: "#9a927f", borderRadius: kids ? 6 : 2, fontSize: 6.5, ...style }}
+        style={{ borderColor: "rgba(120,110,90,.35)", color: "#6b6152", borderRadius: kids ? 6 : 2, fontSize: 6.5, ...style }}
       >
         Konten redaksi
       </div>
@@ -93,7 +93,7 @@ function SlotBox({
           {slot.name}
         </span>
         <span style={{ color: "#6b6152", fontSize: 6.2 }}>
-          {slot.size} · {showRate ? formatRp(slot.rate) + "/bln" : "tersedia"}
+          {slot.size} · {showRate ? (slot.rate > 0 ? formatRp(slot.rate) + "/bln" : "hubungi tim iklan") : "tersedia"}
         </span>
       </div>
     </div>
@@ -150,7 +150,7 @@ function WireBestariHome({ slots, selected }: { slots: Record<string, AdSlotRow>
                 <div style={{ height: 20, background: i === 1 ? "#e3c9a1" : i === 0 ? "#d7e2d2" : "#e8d4c8" }} />
                 <div className="px-1 py-0.5">
                   <span style={{ fontSize: 5.4, fontWeight: 700, color: "#1f2a44", display: "block" }}>{t}</span>
-                  <span style={{ fontSize: 5, color: "#8a93a8" }}>Rubrik {t}</span>
+                  <span style={{ fontSize: 5, color: "#5f6a7d" }}>Rubrik {t}</span>
                 </div>
               </div>
             ))}
@@ -186,7 +186,7 @@ function WireBestariArticle({ slots, selected }: { slots: Record<string, AdSlotR
     <div className="relative overflow-hidden border" style={{ borderColor: "#d9cdb8", borderRadius: 10, background: "#fbf7f0" }}>
       <div className="flex items-center justify-between px-3 py-1.5" style={{ borderBottom: "1px solid #e6dcc8" }}>
         <span className="text-[6.5px] font-extrabold" style={{ color: "#1f2a44" }}>Artikel CMS</span>
-        <span style={{ fontSize: 5.6, color: "#8a93a8" }}>bestari-kids.vercel.app/artikel/…</span>
+        <span style={{ fontSize: 5.6, color: "#5f6a7d" }}>bestari-kids.vercel.app/artikel/…</span>
       </div>
       <div className="px-3 py-2">
         <span style={{ fontSize: 5.4, fontWeight: 800, letterSpacing: ".1em", color: "#a63d28" }}>VISUAL ART</span>
@@ -220,7 +220,7 @@ function WireBestariGallery({ slots, selected }: { slots: Record<string, AdSlotR
     <div className="relative overflow-hidden border" style={{ borderColor: "#d9cdb8", borderRadius: 10, background: "#fbf7f0" }}>
       <div className="flex items-center justify-between px-3 py-1.5" style={{ borderBottom: "1px solid #e6dcc8" }}>
         <span className="text-[6.5px] font-extrabold" style={{ color: "#1f2a44" }}>Galeri Karya &amp; Karya Peserta</span>
-        <span style={{ fontSize: 5.6, color: "#8a93a8" }}>/karya</span>
+        <span style={{ fontSize: 5.6, color: "#5f6a7d" }}>/karya</span>
       </div>
       <div className="px-3 py-2">
         <SlotBox slot={slots.gallery_top} selected={sel("gallery_top")} tone="bestari" style={{ height: 26 }} horizontal />
@@ -257,8 +257,8 @@ function WireSwaraHome({ slots, selected }: { slots: Record<string, AdSlotRow>; 
       {/* masthead */}
       <div className="flex items-center justify-between px-3 py-1.5" style={{ borderBottom: "2px solid #14120f" }}>
         <div className="flex items-center gap-1">
-          <SwaraBestariMark size={12} tone="#8e6a2a" />
-          <span className="font-sb-display" style={{ fontSize: 7.5, fontWeight: 700, letterSpacing: ".16em", color: "#8e6a2a" }}>SWARA BESTARI</span>
+          <SwaraBestariMark size={12} tone="#7d5c22" />
+          <span className="font-sb-display" style={{ fontSize: 7.5, fontWeight: 700, letterSpacing: ".16em", color: "#7d5c22" }}>SWARA BESTARI</span>
         </div>
         <div className="flex gap-1.5 font-sb-sans">
           {["Kronik", "Esai", "Diskursus", "Khazanah", "Seni", "Humaniora"].map((n) => (
@@ -281,14 +281,14 @@ function WireSwaraHome({ slots, selected }: { slots: Record<string, AdSlotRow>; 
           <div className="mt-1.5 grid grid-cols-2 gap-1.5">
             {["Esai", "Khazanah"].map((t) => (
               <div key={t} style={{ border: "1px solid #d8ccb2", background: "#fbf8f1", padding: "2px 3px" }}>
-                <span className="font-sb-sans" style={{ fontSize: 4.6, letterSpacing: ".1em", color: "#8e6a2a", display: "block" }}>{t.toUpperCase()}</span>
+                <span className="font-sb-sans" style={{ fontSize: 4.6, letterSpacing: ".1em", color: "#7d5c22", display: "block" }}>{t.toUpperCase()}</span>
                 <span className="font-sb-display" style={{ fontSize: 5.8, color: "#14120f", fontWeight: 600 }}>Mojok di Tengah Moderenisasi…</span>
               </div>
             ))}
           </div>
           <div className="mt-1.5 grid grid-cols-2 gap-1.5">
             <div>
-              <span className="font-sb-sans" style={{ fontSize: 4.6, letterSpacing: ".12em", color: "#8e6a2a" }}>INFO KOMERSIAL · NATIVE</span>
+              <span className="font-sb-sans" style={{ fontSize: 4.6, letterSpacing: ".12em", color: "#7d5c22" }}>INFO KOMERSIAL · NATIVE</span>
               <div className="mt-0.5">{Sl("native", 26, true)}</div>
             </div>
             <div>{Sl("compact", 30)}</div>
@@ -302,7 +302,7 @@ function WireSwaraHome({ slots, selected }: { slots: Record<string, AdSlotRow>; 
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="flex justify-between" style={{ borderBottom: "1px dotted #d8ccb2", padding: "1.6px 0" }}>
                 <span style={{ fontSize: 5, color: "#3d3830" }}>Catatan redaksi {i}</span>
-                <span style={{ fontSize: 4.6, color: "#8e6a2a" }}>13 Des</span>
+                <span style={{ fontSize: 4.6, color: "#7d5c22" }}>13 Des</span>
               </div>
             ))}
           </div>
@@ -311,7 +311,7 @@ function WireSwaraHome({ slots, selected }: { slots: Record<string, AdSlotRow>; 
       {/* newsletter */}
       <div className="mx-3 mb-2 grid gap-2" style={{ gridTemplateColumns: "1fr 1fr", alignItems: "center" }}>
         <div>
-          <span className="font-sb-sans" style={{ fontSize: 4.8, letterSpacing: ".14em", color: "#8e6a2a" }}>SURAT SWARA · NEWSLETTER</span>
+          <span className="font-sb-sans" style={{ fontSize: 4.8, letterSpacing: ".14em", color: "#7d5c22" }}>SURAT SWARA · NEWSLETTER</span>
           <p className="font-sb-display" style={{ fontSize: 7, fontWeight: 600, color: "#14120f", lineHeight: 1.15 }}>Satu surat, setiap Jumat.</p>
         </div>
         {Sl("newsletter", 22, true)}
@@ -326,12 +326,12 @@ function WireSwaraArticle({ slots, selected }: { slots: Record<string, AdSlotRow
   return (
     <div className="relative overflow-hidden border" style={{ borderColor: "#c9b88e", background: "#f4efe4" }}>
       <div className="flex items-center justify-between px-3 py-1.5" style={{ borderBottom: "2px solid #14120f" }}>
-        <span className="font-sb-display" style={{ fontSize: 7.5, fontWeight: 700, letterSpacing: ".16em", color: "#8e6a2a" }}>SWARA BESTARI</span>
-        <span className="font-sb-sans" style={{ fontSize: 5.2, color: "#7a7466" }}>Halaman artikel</span>
+        <span className="font-sb-display" style={{ fontSize: 7.5, fontWeight: 700, letterSpacing: ".16em", color: "#7d5c22" }}>SWARA BESTARI</span>
+        <span className="font-sb-sans" style={{ fontSize: 5.2, color: "#5f5a4c" }}>Halaman artikel</span>
       </div>
       <div className="grid gap-2 p-2" style={{ gridTemplateColumns: "1.7fr .55fr" }}>
         <div>
-          <span className="font-sb-sans" style={{ fontSize: 4.8, letterSpacing: ".14em", color: "#8e6a2a" }}>KRONIK · 13 DESEMBER 2026</span>
+          <span className="font-sb-sans" style={{ fontSize: 4.8, letterSpacing: ".14em", color: "#7d5c22" }}>KRONIK · 13 DESEMBER 2026</span>
           <p className="font-sb-display" style={{ fontSize: 9.2, fontWeight: 600, color: "#14120f", lineHeight: 1.12, marginTop: 1 }}>Perangkap Seremoni: Ramai Dirayakan Sepi Keberlanjutan</p>
           <div className="mt-1.5 space-y-1">
             {[100, 94, 98, 76].map((w, i) => (
@@ -349,7 +349,7 @@ function WireSwaraArticle({ slots, selected }: { slots: Record<string, AdSlotRow
         <div className="space-y-1.5">
           <SlotBox slot={slots.skyscraper} selected={sel("skyscraper")} tone="swara" style={{ height: 92 }} />
           <div style={{ border: "1px solid #d8ccb2", background: "#fbf8f1", padding: 3 }}>
-            <span className="font-sb-sans" style={{ fontSize: 4.6, letterSpacing: ".1em", color: "#8e6a2a" }}>PILIHAN REDAKSI</span>
+            <span className="font-sb-sans" style={{ fontSize: 4.6, letterSpacing: ".1em", color: "#7d5c22" }}>PILIHAN REDAKSI</span>
             <span className="font-sb-display" style={{ fontSize: 5.2, color: "#14120f", display: "block", marginTop: 1 }}>Memproduksi Lawakan</span>
           </div>
         </div>
@@ -363,7 +363,7 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
   const isKids = brand.key !== "swara-bestari";
   const tone: "bestari" | "swara" = isKids ? "bestari" : "swara";
   const ink = isKids ? "#1f2a44" : "#14120f";
-  const accent = isKids ? "#a63d28" : "#8e6a2a";
+  const accent = isKids ? "#a63d28" : "#7d5c22";
   const paper = isKids ? "#fbf7f0" : "#f4efe4";
   const meta = doc.meta || {};
   const selectedSlotIds = new Set(meta.slot_ids ?? []);
@@ -389,58 +389,68 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
   const items = meta.selected_items ?? [];
   const totalSelected = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.price) || 0) * (1 + (Number(it.tax_rate) || 0) / 100), 0);
 
+  // Lembar dibuat flex-kolom agar footer berada di alur dokumen (mt-auto) dan
+  // tidak pernah menimpa isi sampul/halaman; .sheet tetap memakai min-height 297mm.
   const pageShell = (children: React.ReactNode, key: string) => (
-    <article key={key} className="sheet" style={{ background: paper }}>
+    <article key={key} className="sheet flex flex-col" style={{ background: paper }}>
       {!isKids && <div className="pointer-events-none absolute inset-[7mm] border" style={{ borderColor: "rgba(176,135,54,.35)" }} aria-hidden="true" />}
       {children}
-      <Footer brand={brand} company={company} />
+      <Footer brand={brand} company={company} flow />
     </article>
   );
+
+  // Paket reguler vs paket momen/musiman (punya halaman format A–D sendiri).
+  const isMomentPkg = (p: PackageRow) => Boolean(p.moment_detail) || isMomentPackage(p);
+  const regularPackages = brandPackages.filter((p) => !isMomentPkg(p));
+  const momentPackages = brandPackages.filter(isMomentPkg);
+  const otherMomentPackages = momentPackages.filter((p) => !selectedPackageIds.has(p.id));
 
   // ── HALAMAN 1: COVER
   const cover = pageShell(
     <>
-      {isKids ? (
-        <>
-          <div className="paper-grain pointer-events-none absolute inset-0" />
-          <svg viewBox="0 0 800 240" className="absolute left-0 top-0 w-full" aria-hidden="true">
-            <circle cx="660" cy="70" r="120" fill="#f4e7d2" />
-            <circle cx="660" cy="70" r="74" fill="none" stroke="#e3a72f" strokeWidth="1.5" opacity=".7" />
-            <circle cx="660" cy="70" r="46" fill="none" stroke="#e3a72f" strokeWidth="1" opacity=".5" />
-            {Array.from({ length: 14 }).map((_, i) => (
-              <ellipse key={i} cx={680 + Math.cos((i / 14) * Math.PI * 2) * 30} cy={70 + Math.sin((i / 14) * Math.PI * 2) * 30} rx="13" ry="4" fill={i % 3 === 0 ? "#a63d28" : i % 3 === 1 ? "#2f6b4a" : "#e3a72f"} transform={`rotate(${(i / 14) * 360} ${680 + Math.cos((i / 14) * Math.PI * 2) * 30} ${70 + Math.sin((i / 14) * Math.PI * 2) * 30})`} opacity=".8" />
-            ))}
-            <circle cx="680" cy="70" r="10" fill="#e3a72f" />
-            <path d="M40 200 C 180 130, 330 232, 480 168 S 700 210, 790 140" fill="none" stroke="#a63d28" strokeWidth="1.8" opacity=".65" />
-            <path d="M60 224 C 210 168, 350 246, 500 196 S 710 226, 780 174" fill="none" stroke="#e3a72f" strokeWidth="1.4" opacity=".75" />
-            {[[130, 174, -18, "#2f6b4a"], [250, 188, 14, "#a63d28"], [360, 196, -8, "#e3a72f"], [470, 176, 18, "#2f6690"], [580, 190, -14, "#2f6b4a"], [690, 172, 10, "#a63d28"]].map(([x, y, r, c], i) => (
-              <ellipse key={i} cx={Number(x)} cy={Number(y)} rx="15" ry="5" fill={String(c)} opacity=".8" transform={`rotate(${r} ${x} ${y})`} />
-            ))}
-          </svg>
-        </>
-      ) : (
-        <>
-          <svg viewBox="0 0 800 270" className="absolute left-0 top-0 w-full" aria-hidden="true">
-            <rect width="800" height="270" fill="#14120f" />
-            <rect x="24" y="24" width="752" height="222" fill="none" stroke="#d0af62" strokeWidth="1" opacity=".55" />
-            <path d="M400 44 L436 182 L400 252 L364 182 Z" fill="none" stroke="#d0af62" strokeWidth="1.2" opacity=".55" />
-            {Array.from({ length: 28 }).map((_, i) => {
-              const h = Math.abs(Math.sin(i * 0.55)) * 92 + 8;
-              return <line key={i} x1={400 + (i - 14) * 17} y1={140 - h / 2} x2={400 + (i - 14) * 17} y2={140 + h / 2} stroke="#d0af62" strokeWidth="1.3" opacity={0.25 + Math.abs(Math.sin(i * 0.55)) * 0.5} />;
-            })}
-          </svg>
-          <div className="absolute right-8 top-6">
-            <SwaraBestariMark size={62} tone="#d0af62" />
-          </div>
-        </>
-      )}
+      {/* Hero dekoratif — berada di alur dokumen sehingga tidak menimpa teks */}
+      <div className="relative w-full shrink-0 overflow-hidden" style={{ background: isKids ? "#f6ecd9" : "#14120f" }}>
+        {isKids ? (
+          <>
+            <div className="paper-grain pointer-events-none absolute inset-0" />
+            <svg viewBox="0 0 800 240" className="relative block h-auto w-full" aria-hidden="true">
+              <circle cx="660" cy="70" r="120" fill="#f4e7d2" />
+              <circle cx="660" cy="70" r="74" fill="none" stroke="#e3a72f" strokeWidth="1.5" opacity=".7" />
+              <circle cx="660" cy="70" r="46" fill="none" stroke="#e3a72f" strokeWidth="1" opacity=".5" />
+              {Array.from({ length: 14 }).map((_, i) => (
+                <ellipse key={i} cx={680 + Math.cos((i / 14) * Math.PI * 2) * 30} cy={70 + Math.sin((i / 14) * Math.PI * 2) * 30} rx="13" ry="4" fill={i % 3 === 0 ? "#a63d28" : i % 3 === 1 ? "#2f6b4a" : "#e3a72f"} transform={`rotate(${(i / 14) * 360} ${680 + Math.cos((i / 14) * Math.PI * 2) * 30} ${70 + Math.sin((i / 14) * Math.PI * 2) * 30})`} opacity=".8" />
+              ))}
+              <circle cx="680" cy="70" r="10" fill="#e3a72f" />
+              <path d="M40 200 C 180 130, 330 232, 480 168 S 700 210, 790 140" fill="none" stroke="#a63d28" strokeWidth="1.8" opacity=".65" />
+              <path d="M60 224 C 210 168, 350 246, 500 196 S 710 226, 780 174" fill="none" stroke="#e3a72f" strokeWidth="1.4" opacity=".75" />
+              {[[130, 174, -18, "#2f6b4a"], [250, 188, 14, "#a63d28"], [360, 196, -8, "#e3a72f"], [470, 176, 18, "#2f6690"], [580, 190, -14, "#2f6b4a"], [690, 172, 10, "#a63d28"]].map(([x, y, r, c], i) => (
+                <ellipse key={i} cx={Number(x)} cy={Number(y)} rx="15" ry="5" fill={String(c)} opacity=".8" transform={`rotate(${r} ${x} ${y})`} />
+              ))}
+            </svg>
+          </>
+        ) : (
+          <>
+            <svg viewBox="0 0 800 270" className="relative block h-auto w-full" aria-hidden="true">
+              <rect width="800" height="270" fill="#14120f" />
+              <rect x="24" y="24" width="752" height="222" fill="none" stroke="#d0af62" strokeWidth="1" opacity=".55" />
+              <path d="M400 44 L436 182 L400 252 L364 182 Z" fill="none" stroke="#d0af62" strokeWidth="1.2" opacity=".55" />
+              {Array.from({ length: 28 }).map((_, i) => {
+                const h = Math.abs(Math.sin(i * 0.55)) * 92 + 8;
+                return <line key={i} x1={400 + (i - 14) * 17} y1={140 - h / 2} x2={400 + (i - 14) * 17} y2={140 + h / 2} stroke="#d0af62" strokeWidth="1.3" opacity={0.25 + Math.abs(Math.sin(i * 0.55)) * 0.5} />;
+              })}
+            </svg>
+            <div className="absolute right-8 top-6">
+              <SwaraBestariMark size={62} tone="#d0af62" />
+            </div>
+          </>
+        )}
+      </div>
 
-      <div className="relative px-12 pt-[240px]">
-        {!isKids && <div className="absolute inset-x-0 top-0 h-[270px]" />}
+      <div className={`relative flex flex-1 flex-col px-12 pb-6 pt-7 ${isKids ? "" : "font-sb-body"}`}>
         <p className="text-[10px] font-extrabold uppercase tracking-[0.34em]" style={{ color: accent }}>
           Proposal Kerja Sama &amp; Penempatan Iklan
         </p>
-        <h1 className={`${isKids ? "font-bk-display" : "font-sb-display"} mt-4 text-[46px] font-semibold leading-[1.02] tracking-[-0.02em]`} style={{ color: ink }}>
+        <h1 className={`${isKids ? "font-bk-display" : "font-sb-display"} mt-3 text-[46px] font-semibold leading-[1.02] tracking-[-0.02em]`} style={{ color: ink }}>
           {isKids ? (
             <>
               Tumbuh dan hidup
@@ -451,7 +461,7 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
             <>
               Berbicara pada pembaca
               <br />
-              <em style={{ color: "#8e6a2a", fontStyle: "italic" }}>yang memilih untuk membaca.</em>
+              <em style={{ color: "#7d5c22", fontStyle: "italic" }}>yang memilih untuk membaca.</em>
             </>
           )}
         </h1>
@@ -461,27 +471,28 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
             : "Penawaran kemitraan media Swara Bestari — majalah digital seni, kebudayaan, dan pemikiran dengan enam rubrik dan pembaca yang menyisihkan waktu untuk membaca."}
         </p>
 
-        <div className="mt-8 grid grid-cols-2 gap-4">
+        <div className="mt-7 grid grid-cols-2 gap-4">
           <div className="border-l-2 pl-4" style={{ borderColor: accent }}>
-            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.24em]" style={{ color: "#8a93a8" }}>Ditujukan kepada</p>
+            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.24em]" style={{ color: "#5f6a7d" }}>Ditujukan kepada</p>
             <p className={`${isKids ? "font-bk-display" : "font-sb-display"} mt-1 text-[19px] font-semibold`} style={{ color: ink }}>{doc.contact?.name || "Calon Mitra"}</p>
             {doc.contact?.company_name && doc.contact.company_name !== doc.contact.name && <p className="text-[11px]" style={{ color: "#4b5670" }}>{doc.contact.company_name}</p>}
             {doc.contact?.address && <p className="mt-0.5 whitespace-pre-line text-[10.5px]" style={{ color: "#4b5670" }}>{doc.contact.address}</p>}
           </div>
           <div className="border-l-2 pl-4" style={{ borderColor: isKids ? "#e3a72f" : "#d0af62" }}>
-            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.24em]" style={{ color: "#8a93a8" }}>Diterbitkan oleh</p>
+            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.24em]" style={{ color: "#5f6a7d" }}>Diterbitkan oleh</p>
             <p className={`${isKids ? "font-bk-display" : "font-sb-display"} mt-1 text-[19px] font-semibold`} style={{ color: ink }}>{brand.name}</p>
             <p className="text-[10.5px]" style={{ color: "#4b5670" }}>{brand.website.replace(/^https?:\/\//, "")}</p>
             <p className="text-[10.5px]" style={{ color: "#4b5670" }}>{brand.email} · {brand.phone}</p>
           </div>
         </div>
 
-        <div className="absolute inset-x-12 bottom-[74px]">
+        {/* Blok nomor & tanggal — di alur dokumen, menempel di atas footer */}
+        <div className="mt-auto pt-8">
           <div className="flex items-end justify-between gap-4 border-t pt-4" style={{ borderColor: isKids ? "#d9cfbd" : "#c9b88e" }}>
             <div className="text-[10.5px] leading-relaxed" style={{ color: "#4b5670" }}>
-              <p><span style={{ color: "#8a93a8" }}>Nomor: </span><span className="font-bold" style={{ color: ink }}>{doc.doc_no}</span></p>
-              <p><span style={{ color: "#8a93a8" }}>Tanggal: </span>{formatDate(doc.doc_date)}</p>
-              <p><span style={{ color: "#8a93a8" }}>Periode penayangan: </span>{periode}</p>
+              <p><span style={{ color: "#5f6a7d" }}>Nomor: </span><span className="font-bold" style={{ color: ink }}>{doc.doc_no}</span></p>
+              <p><span style={{ color: "#5f6a7d" }}>Tanggal: </span>{formatDate(doc.doc_date)}</p>
+              <p><span style={{ color: "#5f6a7d" }}>Periode penayangan: </span>{periode}</p>
             </div>
             <div className="text-right text-[10.5px] leading-relaxed" style={{ color: "#4b5670" }}>
               <p className="font-bold" style={{ color: ink }}>{company.name}</p>
@@ -512,7 +523,7 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
             { l: "Sirkulasi", v: ledger?.circulation ? `${ledger.circulation.toLocaleString("id-ID")} eks/bulan` : "—" },
           ].map((x) => (
             <div key={x.l} className="rounded-lg border p-2.5" style={{ borderColor: isKids ? "#e6dcc8" : "#d8ccb2", background: isKids ? "#fffdf8" : "#fbf8f1" }}>
-              <p className="text-[8px] font-extrabold uppercase tracking-[0.18em]" style={{ color: "#8a93a8" }}>{x.l}</p>
+              <p className="text-[8px] font-extrabold uppercase tracking-[0.18em]" style={{ color: "#5f6a7d" }}>{x.l}</p>
               <p className="mt-0.5 text-[10.5px] font-bold" style={{ color: ink }}>{x.v}</p>
             </div>
           ))}
@@ -618,7 +629,7 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
         <div className="overflow-hidden rounded-lg border" style={{ borderColor: isKids ? "#d9cfbd" : "#c9b88e" }}>
           <table className="w-full border-collapse text-[9.8px]">
             <thead>
-              <tr style={{ background: isKids ? "#1f2a44" : "#8e6a2a", color: "#fbf8f1" }}>
+              <tr style={{ background: isKids ? "#1f2a44" : "#7d5c22", color: "#fbf8f1" }}>
                 <th className="px-2 py-1.5 text-left font-bold uppercase tracking-wider">Kode</th>
                 <th className="px-2 py-1.5 text-left font-bold uppercase tracking-wider">Slot</th>
                 <th className="px-2 py-1.5 text-left font-bold uppercase tracking-wider">Penempatan</th>
@@ -636,12 +647,14 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
                     <td className="px-2 py-1.5 font-semibold">{s.name}</td>
                     <td className="px-2 py-1.5" style={{ color: "#4b5670" }}>{s.placement}</td>
                     <td className="px-2 py-1.5 whitespace-nowrap">{s.size}</td>
-                    <td className="px-2 py-1.5 text-right font-bold tabular-nums">{formatRp(s.rate)}</td>
+                    <td className="px-2 py-1.5 text-right font-bold tabular-nums">
+                      {s.rate > 0 ? formatRp(s.rate) : <span className="font-semibold italic" style={{ color: "#5b6478" }}>Hubungi tim iklan</span>}
+                    </td>
                     <td className="px-2 py-1.5 text-center">
                       {picked ? (
                         <span className="inline-block rounded-full px-1.5 py-0.5 text-[7.5px] font-extrabold" style={{ background: accent, color: "#fbf8f1" }}>DITAWARKAN</span>
                       ) : (
-                        <span className="text-[8px] font-bold" style={{ color: "#3f7a57" }}>Tersedia</span>
+                        <span className="text-[8px] font-bold" style={{ color: "#2f6b4a" }}>Tersedia</span>
                       )}
                     </td>
                   </tr>
@@ -650,13 +663,13 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[8.5px] italic" style={{ color: "#8a93a8" }}>
+        <p className="mt-2 text-[8.5px] italic" style={{ color: "#5f6a7d" }}>
           * Tarif belum termasuk PPN. Harga dapat disesuaikan untuk paket lintas area, periode lebih dari satu bulan, atau kolaborasi program.
         </p>
 
         <SectionTitle tone={tone} no="06" title="Paket Kemitraan" />
         <div className="grid grid-cols-3 gap-3">
-          {brandPackages.map((p) => {
+          {regularPackages.map((p) => {
             const picked = selectedPackageIds.has(p.id);
             let list: string[] = [];
             try { list = JSON.parse(p.items || "[]"); } catch { list = []; }
@@ -675,7 +688,7 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
                 <p className={`${isKids ? "font-bk-display" : "font-sb-display"} mt-0.5 text-[16px] font-semibold`} style={{ color: ink }}>{p.name}</p>
                 <p className="mt-1">
                   <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[15px] font-bold`} style={{ color: accent }}>{formatRp(p.price)}</span>
-                  <span style={{ color: "#6b7488" }}> {p.period}</span>
+                  <span style={{ color: "#5b6478" }}> {p.period}</span>
                 </p>
                 <p className="mt-1 italic" style={{ color: "#4b5670" }}>{p.description}</p>
                 <ul className="mt-1.5 space-y-0.5">
@@ -695,12 +708,24 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
             );
           })}
         </div>
+        {regularPackages.length === 0 && (
+          <p className="rounded-lg border border-dashed p-3 text-[10px] italic" style={{ borderColor: isKids ? "#c9a08f" : "#b89e66", color: "#5f5a4c" }}>
+            Paket kemitraan reguler belum ditambahkan.
+          </p>
+        )}
+        {momentPackages.length > 0 && (
+          <p className="mt-2 text-[8.5px] italic" style={{ color: "#5f6a7d" }}>
+            * Paket momen &amp; musiman ({momentPackages.length} paket) dirinci dengan format A–D pada halaman tersendiri.
+          </p>
+        )}
       </div>
     </>,
     "rates"
   );
 
   // ── HALAMAN PAKET MOMEN (bila ada paket momen terpilih)
+  //     Paket terpilih ditampilkan ringkas berdampingan (format A–D) agar muat satu
+  //     lembar; paket momen lain ditawarkan sebagai pilihan tambahan.
   const momentPage = momentSelected.length
     ? pageShell(
         <>
@@ -711,27 +736,27 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
               Penawaran paket iklan bertema momen besar sepanjang tahun. Format baku setiap paket: <b>A</b> jenis iklan,{" "}
               <b>B</b> durasi tayang, <b>C</b> harga, dan <b>D</b> bonus. Seluruh paket dapat digabungkan dengan slot display reguler.
             </p>
-            <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-4">
               {momentSelected.map(({ pkg, detail }) => (
                 <div key={pkg.id} className="overflow-hidden rounded-xl border-2" style={{ borderColor: accent, background: isKids ? "#fffdf8" : "#fbf8f1" }}>
-                  <div className="px-4 py-3" style={{ background: isKids ? "#1f2a44" : "#14120f", color: "#fbf8f1" }}>
-                    <p className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[21px] font-semibold uppercase leading-tight tracking-[0.04em]`} style={{ color: isKids ? "#f3d691" : "#d0af62" }}>
+                  <div className="px-3.5 py-2.5" style={{ background: isKids ? "#1f2a44" : "#14120f", color: "#fbf8f1" }}>
+                    <p className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[17px] font-semibold uppercase leading-tight tracking-[0.04em]`} style={{ color: isKids ? "#f3d691" : "#d0af62" }}>
                       {detail.heading || pkg.name}
                     </p>
                     {detail.subheading && (
-                      <p className="mt-0.5 text-[10px] font-extrabold uppercase tracking-[0.24em]" style={{ color: isKids ? "#f4e7d2" : "#d0af62", opacity: 0.9 }}>
+                      <p className="mt-0.5 text-[8.5px] font-extrabold uppercase tracking-[0.2em]" style={{ color: isKids ? "#f4e7d2" : "#d0af62", opacity: 0.9 }}>
                         {detail.subheading}
                       </p>
                     )}
                   </div>
-                  <div className="grid gap-3 p-4 text-[10.5px] leading-relaxed">
-                    <div className="grid grid-cols-[22px_1fr] gap-2">
-                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[20px] font-semibold leading-none`} style={{ color: accent }}>A</span>
+                  <div className="grid gap-2 p-3 text-[9.6px] leading-snug">
+                    <div className="grid grid-cols-[16px_1fr] gap-1.5">
+                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[15px] font-semibold leading-none`} style={{ color: accent }}>A</span>
                       <div>
-                        <p className="text-[9px] font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>Jenis iklan paket</p>
-                        <ol className="mt-1 space-y-1" style={{ color: "#3d3830" }}>
+                        <p className="text-[8px] font-extrabold uppercase tracking-[0.18em]" style={{ color: accent }}>Jenis iklan paket</p>
+                        <ol className="mt-0.5 space-y-0.5" style={{ color: "#3d3830" }}>
                           {detail.jenis.map((j, i) => (
-                            <li key={i} className="flex gap-1.5">
+                            <li key={i} className="flex gap-1">
                               <span className="font-bold" style={{ color: accent }}>{i + 1})</span>
                               <span>{j}</span>
                             </li>
@@ -739,34 +764,34 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
                         </ol>
                       </div>
                     </div>
-                    <div className="grid grid-cols-[22px_1fr] gap-2 border-t pt-2.5" style={{ borderColor: isKids ? "#e9e0cf" : "#ddd2bb" }}>
-                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[20px] font-semibold leading-none`} style={{ color: accent }}>B</span>
+                    <div className="grid grid-cols-[16px_1fr] gap-1.5 border-t pt-1.5" style={{ borderColor: isKids ? "#e9e0cf" : "#ddd2bb" }}>
+                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[15px] font-semibold leading-none`} style={{ color: accent }}>B</span>
                       <div>
-                        <p className="text-[9px] font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>Durasi tayang</p>
-                        <ul className="mt-1 space-y-1" style={{ color: "#3d3830" }}>
+                        <p className="text-[8px] font-extrabold uppercase tracking-[0.18em]" style={{ color: accent }}>Durasi tayang</p>
+                        <ul className="mt-0.5 space-y-0.5" style={{ color: "#3d3830" }}>
                           {detail.durasi.map((d, i) => (
-                            <li key={i} className="flex gap-1.5"><span style={{ color: accent }}>•</span><span>{d}</span></li>
+                            <li key={i} className="flex gap-1"><span style={{ color: accent }}>•</span><span>{d}</span></li>
                           ))}
                         </ul>
                       </div>
                     </div>
-                    <div className="grid grid-cols-[22px_1fr] gap-2 border-t pt-2.5" style={{ borderColor: isKids ? "#e9e0cf" : "#ddd2bb" }}>
-                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[20px] font-semibold leading-none`} style={{ color: accent }}>C</span>
+                    <div className="grid grid-cols-[16px_1fr] gap-1.5 border-t pt-1.5" style={{ borderColor: isKids ? "#e9e0cf" : "#ddd2bb" }}>
+                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[15px] font-semibold leading-none`} style={{ color: accent }}>C</span>
                       <div>
-                        <p className="text-[9px] font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>Harga</p>
-                        <p className={`${isKids ? "font-bk-display" : "font-sb-display"} mt-1 text-[20px] font-semibold`} style={{ color: ink }}>{detail.harga || formatRp(pkg.price)}</p>
+                        <p className="text-[8px] font-extrabold uppercase tracking-[0.18em]" style={{ color: accent }}>Harga</p>
+                        <p className={`${isKids ? "font-bk-display" : "font-sb-display"} mt-0.5 text-[16px] font-semibold`} style={{ color: ink }}>{detail.harga || formatRp(pkg.price)}</p>
                         {detail.harga && (
-                          <p className="text-[9px] italic" style={{ color: "#8a93a8" }}>Harga paket sudah termasuk seluruh komponen di atas (all in).</p>
+                          <p className="text-[8px] italic" style={{ color: "#5f6a7d" }}>Harga paket sudah termasuk seluruh komponen di atas (all in).</p>
                         )}
                       </div>
                     </div>
-                    <div className="grid grid-cols-[22px_1fr] gap-2 border-t pt-2.5" style={{ borderColor: isKids ? "#e9e0cf" : "#ddd2bb" }}>
-                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[20px] font-semibold leading-none`} style={{ color: accent }}>D</span>
+                    <div className="grid grid-cols-[16px_1fr] gap-1.5 border-t pt-1.5" style={{ borderColor: isKids ? "#e9e0cf" : "#ddd2bb" }}>
+                      <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[15px] font-semibold leading-none`} style={{ color: accent }}>D</span>
                       <div>
-                        <p className="text-[9px] font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>Bonus</p>
-                        <ol className="mt-1 space-y-1" style={{ color: "#3d3830" }}>
+                        <p className="text-[8px] font-extrabold uppercase tracking-[0.18em]" style={{ color: accent }}>Bonus</p>
+                        <ol className="mt-0.5 space-y-0.5" style={{ color: "#3d3830" }}>
                           {detail.bonus.map((b, i) => (
-                            <li key={i} className="flex gap-1.5">
+                            <li key={i} className="flex gap-1">
                               <span className="font-bold" style={{ color: accent }}>{i + 1})</span>
                               <span>{b}</span>
                             </li>
@@ -778,6 +803,35 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
                 </div>
               ))}
             </div>
+
+            {otherMomentPackages.length > 0 && (
+              <>
+                <SectionTitle tone={tone} no="" title="Paket Momen Lainnya" />
+                <p className="mb-2 text-[9px] italic leading-relaxed" style={{ color: "#5f6a7d" }}>
+                  Paket musiman lain yang dapat ditambahkan ke penawaran ini — rincian format A–D (jenis iklan, durasi, harga, bonus) tersedia atas permintaan.
+                </p>
+                <div className="grid grid-cols-2 gap-2 text-[9.5px] leading-snug">
+                  {otherMomentPackages.map((p) => {
+                    let list: string[] = [];
+                    try { list = JSON.parse(p.items || "[]"); } catch { list = []; }
+                    return (
+                      <div key={p.id} className="rounded-lg border p-2.5" style={{ borderColor: isKids ? "#e0d6c2" : "#d8ccb2", background: isKids ? "#fffdf8" : "#fbf8f1" }}>
+                        <span className="text-[7.5px] font-extrabold uppercase tracking-[0.16em]" style={{ color: accent }}>{p.tier}</span>
+                        <p className={`${isKids ? "font-bk-display" : "font-sb-display"} mt-0.5 text-[12.5px] font-semibold`} style={{ color: ink }}>{p.name}</p>
+                        <p className="mt-0.5">
+                          <span className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[12px] font-bold`} style={{ color: accent }}>{formatRp(p.price)}</span>
+                          <span style={{ color: "#5b6478" }}> {p.period}</span>
+                        </p>
+                        {p.description && <p className="mt-0.5 italic" style={{ color: "#4b5670" }}>{p.description}</p>}
+                        {list.length > 0 && (
+                          <p className="mt-1" style={{ color: "#3d3830" }}>{list.slice(0, 3).join(" · ")}{list.length > 3 ? " …" : ""}</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
         </>,
         "moment"
@@ -794,7 +848,7 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
           <div className="overflow-hidden rounded-lg border" style={{ borderColor: isKids ? "#d9cfbd" : "#c9b88e" }}>
             <table className="w-full border-collapse text-[10px]">
               <thead>
-                <tr style={{ background: isKids ? "#1f2a44" : "#8e6a2a", color: "#fbf8f1" }}>
+                <tr style={{ background: isKids ? "#1f2a44" : "#7d5c22", color: "#fbf8f1" }}>
                   <th className="px-2 py-1.5 text-left font-bold uppercase tracking-wider">No</th>
                   <th className="px-2 py-1.5 text-left font-bold uppercase tracking-wider">Item</th>
                   <th className="px-2 py-1.5 text-right font-bold uppercase tracking-wider">Qty</th>
@@ -825,7 +879,7 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
             </table>
           </div>
         ) : (
-          <p className="rounded-lg border border-dashed p-3 text-[10px] italic" style={{ borderColor: "#c9b88e", color: "#7a7466" }}>
+          <p className="rounded-lg border border-dashed p-3 text-[10px] italic" style={{ borderColor: "#c9b88e", color: "#5f5a4c" }}>
             Rincian item belum ditambahkan. Tim redaksi akan menyusun rincian berdasarkan slot/paket yang disepakati.
           </p>
         )}
@@ -868,7 +922,7 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
             <p>Email: {brand.email}</p>
             <p>WhatsApp / Telepon: {brand.phone}</p>
             <p>Situs: {brand.website}</p>
-            <p className="mt-1.5 italic" style={{ color: "#6b7488" }}>Mohon cantumkan organisasi, ringkasan kebutuhan, slot pilihan, dan perkiraan periode.</p>
+            <p className="mt-1.5 italic" style={{ color: "#5b6478" }}>Mohon cantumkan organisasi, ringkasan kebutuhan, slot pilihan, dan perkiraan periode.</p>
           </div>
           <SignatureBlock brand={brand} place={brand.city || company.city} date={formatDate(doc.doc_date)} />
         </div>
@@ -903,13 +957,13 @@ export function ProposalDoc({ doc, brand, company, slots, packages, ledger }: Pr
   );
 }
 
-function SectionTitle({ tone, no, title }: { tone: "bestari" | "swara"; no: string; title: string }) {
+function SectionTitle({ tone, no, title }: { tone: "bestari" | "swara"; no?: string; title: string }) {
   const kids = tone === "bestari";
-  const accent = kids ? "#a63d28" : "#8e6a2a";
+  const accent = kids ? "#a63d28" : "#7d5c22";
   const ink = kids ? "#1f2a44" : "#14120f";
   return (
     <div className="mb-2.5 mt-4 flex items-center gap-2.5 first:mt-0">
-      <span className={`${kids ? "font-bk-display" : "font-sb-display"} text-[20px] font-semibold leading-none`} style={{ color: accent }}>{no}</span>
+      {no ? <span className={`${kids ? "font-bk-display" : "font-sb-display"} text-[20px] font-semibold leading-none`} style={{ color: accent }}>{no}</span> : null}
       <span className="h-px w-6" style={{ background: accent }} />
       <h3 className={`${kids ? "font-bk-display" : "font-sb-display"} text-[15px] font-semibold uppercase tracking-[0.08em]`} style={{ color: ink }}>{title}</h3>
       <span className="h-px flex-1" style={{ background: kids ? "#d9cfbd" : "#c9b88e" }} />

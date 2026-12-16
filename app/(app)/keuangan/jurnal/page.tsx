@@ -44,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
     <>
       <PageTop title="Jurnal Umum" subtitle="Semua jurnal otomatis dari dokumen dan transaksi, plus jurnal manual" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader title="Jurnal Umum" desc="Setiap invoice, pembayaran, pembelian, transaksi kas, dan penyusutan tercatat sebagai jurnal berpasangan (double-entry)." />
+        <PageHeader hideTitle title="Jurnal Umum" desc="Setiap invoice, pembayaran, pembelian, transaksi kas, dan penyusutan tercatat sebagai jurnal berpasangan (double-entry)." />
         <div className="grid gap-3.5 sm:grid-cols-3">
           <StatCard label="Total debit periode" value={formatRp(totalDebit, { compact: true })} hint={`${journals.length} jurnal · ${lines.length} baris`} tone="navy" icon={<BookOpen className="h-4 w-4" />} />
           <StatCard label="Total kredit periode" value={formatRp(totalCredit, { compact: true })} hint={Math.abs(totalDebit - totalCredit) < 1 ? "Seimbang ✓" : "Tidak seimbang!"} tone={Math.abs(totalDebit - totalCredit) < 1 ? "green" : "rose"} icon={<Scale className="h-4 w-4" />} />

@@ -30,10 +30,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
     const p = prevMap.get(r.code) ?? 0;
     return (
       <tr key={r.code} className={bold ? "font-bold" : ""}>
-        <td className="font-mono text-[11px] text-[#8d97ab]">{r.code}</td>
+        <td className="font-mono text-[11px] text-[#5f6a7d]">{r.code}</td>
         <td>{r.name}</td>
         <td className="num">{formatRp(r.amount)}</td>
-        <td className="num text-[#6b7488]">{p ? formatRp(p) : "—"}</td>
+        <td className="num text-[#5b6478]">{p ? formatRp(p) : "—"}</td>
         <td className={`num text-xs ${p && r.amount < p ? "text-rose-600" : "text-emerald-700"}`}>{p ? `${(((r.amount - p) / p) * 100).toFixed(1)}%` : "—"}</td>
       </tr>
     );
@@ -43,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
       <td />
       <td>{label}</td>
       <td className="num">{formatRp(amount)}</td>
-      <td className="num text-[#6b7488]">{strong ? "" : ""}</td>
+      <td className="num text-[#5b6478]">{strong ? "" : ""}</td>
       <td />
     </tr>
   );
@@ -75,7 +75,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
 
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-[#1f2a44]/20 text-left text-[11px] uppercase tracking-wider text-[#6b7488]">
+              <tr className="border-b border-[#1f2a44]/20 text-left text-[11px] uppercase tracking-wider text-[#5b6478]">
                 <th className="w-16 pb-2">Kode</th>
                 <th className="pb-2">Keterangan</th>
                 <th className="pb-2 text-right">Periode ini</th>
@@ -85,23 +85,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
             </thead>
             <tbody className="divide-y divide-[#1f2a44]/5">
               <tr className="bg-[#1f2a44] text-white"><td colSpan={5} className="!py-2 text-[11px] font-extrabold uppercase tracking-[0.16em]">Pendapatan</td></tr>
-              {cur.revenue.length === 0 ? <tr><td colSpan={5} className="text-center text-xs italic text-[#8d97ab]">Belum ada pendapatan pada periode ini.</td></tr> : cur.revenue.map((r) => row(r))}
+              {cur.revenue.length === 0 ? <tr><td colSpan={5} className="text-center text-xs italic text-[#5f6a7d]">Belum ada pendapatan pada periode ini.</td></tr> : cur.revenue.map((r) => row(r))}
               {subtotalRow("Total Pendapatan", cur.totalRevenue)}
 
               <tr className="bg-[#1f2a44] text-white"><td colSpan={5} className="!py-2 text-[11px] font-extrabold uppercase tracking-[0.16em]">Harga Pokok Penjualan</td></tr>
-              {cur.cogs.length === 0 ? <tr><td colSpan={5} className="text-center text-xs italic text-[#8d97ab]">Tidak ada HPP pada periode ini.</td></tr> : cur.cogs.map((r) => row(r))}
+              {cur.cogs.length === 0 ? <tr><td colSpan={5} className="text-center text-xs italic text-[#5f6a7d]">Tidak ada HPP pada periode ini.</td></tr> : cur.cogs.map((r) => row(r))}
               {subtotalRow("Total Harga Pokok Penjualan", cur.totalCogs)}
-              <tr className="bg-[#f4efe4] text-base font-extrabold text-[#1f2a44]"><td /><td>LABA KOTOR</td><td className="num">{formatRp(cur.grossProfit)}</td><td className="num text-[#6b7488]">{formatRp(before.grossProfit)}</td><td /></tr>
+              <tr className="bg-[#f4efe4] text-base font-extrabold text-[#1f2a44]"><td /><td>LABA KOTOR</td><td className="num">{formatRp(cur.grossProfit)}</td><td className="num text-[#5b6478]">{formatRp(before.grossProfit)}</td><td /></tr>
 
               <tr className="bg-[#1f2a44] text-white"><td colSpan={5} className="!py-2 text-[11px] font-extrabold uppercase tracking-[0.16em]">Beban Operasional</td></tr>
-              {cur.opex.length === 0 ? <tr><td colSpan={5} className="text-center text-xs italic text-[#8d97ab]">Tidak ada beban operasional pada periode ini.</td></tr> : cur.opex.map((r) => row(r))}
+              {cur.opex.length === 0 ? <tr><td colSpan={5} className="text-center text-xs italic text-[#5f6a7d]">Tidak ada beban operasional pada periode ini.</td></tr> : cur.opex.map((r) => row(r))}
               {subtotalRow("Total Beban Operasional", cur.totalOpex)}
 
               <tr className={`${cur.netProfit >= 0 ? "bg-[#2f6b4a] text-white" : "bg-[#a63d28] text-white"} text-base font-extrabold`}>
                 <td />
                 <td className="!py-2.5">LABA (RUGI) BERSIH</td>
                 <td className="num !py-2.5">{formatRp(cur.netProfit)}</td>
-                <td className="num !py-2.5 opacity-80">{formatRp(before.netProfit)}</td>
+                <td className="num !py-2.5">{formatRp(before.netProfit)}</td>
                 <td />
               </tr>
             </tbody>

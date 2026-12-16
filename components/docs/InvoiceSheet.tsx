@@ -10,7 +10,7 @@ interface SheetProps {
 
 function DocTitle({ brand, title, subtitle, no, date, dueLabel, due }: { brand: Brand; title: string; subtitle?: string; no: string; date: string; dueLabel?: string; due?: string }) {
   const isKids = brand.key !== "swara-bestari";
-  const accent = isKids ? "#a63d28" : "#8e6a2a";
+  const accent = isKids ? "#a63d28" : "#7d5c22";
   const ink = isKids ? "#1f2a44" : "#14120f";
   return (
     <div className="mb-4 flex items-start justify-between gap-4">
@@ -18,12 +18,12 @@ function DocTitle({ brand, title, subtitle, no, date, dueLabel, due }: { brand: 
         <h2 className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[24px] font-semibold uppercase leading-none tracking-[0.06em]`} style={{ color: accent }}>
           {title}
         </h2>
-        {subtitle && <p className={`mt-1 text-[10px] uppercase tracking-[0.2em]`} style={{ color: "#6b7488" }}>{subtitle}</p>}
+        {subtitle && <p className={`mt-1 text-[10px] uppercase tracking-[0.2em]`} style={{ color: "#5b6478" }}>{subtitle}</p>}
       </div>
       <div className={`${isKids ? "" : "font-sb-sans"} text-right text-[10.5px] leading-relaxed`} style={{ color: ink }}>
-        <p><span style={{ color: "#6b7488" }}>Nomor: </span><span className="font-bold">{no}</span></p>
-        <p><span style={{ color: "#6b7488" }}>Tanggal: </span>{formatDate(date)}</p>
-        {due && <p><span style={{ color: "#6b7488" }}>{dueLabel ?? "Jatuh tempo"}: </span><span className="font-bold">{formatDate(due)}</span></p>}
+        <p><span style={{ color: "#5b6478" }}>Nomor: </span><span className="font-bold">{no}</span></p>
+        <p><span style={{ color: "#5b6478" }}>Tanggal: </span>{formatDate(date)}</p>
+        {due && <p><span style={{ color: "#5b6478" }}>{dueLabel ?? "Jatuh tempo"}: </span><span className="font-bold">{formatDate(due)}</span></p>}
       </div>
     </div>
   );
@@ -46,7 +46,7 @@ export function InvoiceSheet({
 }) {
   const isKids = brand.key !== "swara-bestari";
   const ink = isKids ? "#1f2a44" : "#14120f";
-  const accent = isKids ? "#a63d28" : "#8e6a2a";
+  const accent = isKids ? "#a63d28" : "#7d5c22";
   const meta = doc.meta_parsed ?? {};
   const items = doc.items_parsed ?? [];
   const poNo = typeof meta.po_no === "string" ? meta.po_no : doc.ref_no || "";
@@ -60,7 +60,7 @@ export function InvoiceSheet({
 
         <div className="mb-4 grid grid-cols-2 gap-4">
           <div className="rounded-lg border p-3" style={{ borderColor: isKids ? "#e6dcc8" : "#d8ccb2", background: isKids ? "#fffdf8" : "#fbf8f1" }}>
-            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.2em]" style={{ color: "#8a93a8" }}>Ditagihkan kepada</p>
+            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.2em]" style={{ color: "#5f6a7d" }}>Ditagihkan kepada</p>
             <p className={`mt-1 text-[13px] font-bold ${isKids ? "font-bk-display" : "font-sb-display"}`} style={{ color: ink }}>{contact?.name || "Pelanggan Umum"}</p>
             {contact?.company_name && contact.company_name !== contact.name && <p className="text-[10px]">{contact.company_name}</p>}
             {contact?.address && <p className="mt-0.5 whitespace-pre-line text-[10px] leading-snug" style={{ color: "#4b5670" }}>{contact.address}</p>}
@@ -68,7 +68,7 @@ export function InvoiceSheet({
             {contact?.npwp && <p className="text-[10px]" style={{ color: "#4b5670" }}>NPWP: {contact.npwp}</p>}
           </div>
           <div className="rounded-lg border p-3 text-[10px] leading-relaxed" style={{ borderColor: isKids ? "#e6dcc8" : "#d8ccb2", background: isKids ? "#fffdf8" : "#fbf8f1" }}>
-            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.2em]" style={{ color: "#8a93a8" }}>Penerbit</p>
+            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.2em]" style={{ color: "#5f6a7d" }}>Penerbit</p>
             <p className="mt-1 font-bold" style={{ color: ink }}>{company.name}</p>
             <p style={{ color: "#4b5670" }}>{company.address}, {company.city} {company.postal_code}</p>
             <p style={{ color: "#4b5670" }}>{company.phone} · {company.email}</p>
@@ -79,7 +79,7 @@ export function InvoiceSheet({
 
         {doc.title && (
           <p className="mb-3 text-[11px]">
-            <span style={{ color: "#6b7488" }}>Perihal: </span>
+            <span style={{ color: "#5b6478" }}>Perihal: </span>
             <span className="font-bold">{doc.title}</span>
           </p>
         )}
@@ -87,7 +87,7 @@ export function InvoiceSheet({
         <div className="overflow-hidden rounded-lg border" style={{ borderColor: isKids ? "#d9cfbd" : "#c9b88e" }}>
           <table className="w-full border-collapse text-[10.5px]">
             <thead>
-              <tr style={{ background: isKids ? "#1f2a44" : "#8e6a2a", color: "#fbf8f1" }}>
+              <tr style={{ background: isKids ? "#1f2a44" : "#7d5c22", color: "#fbf8f1" }}>
                 <th className="px-2 py-1.5 text-left font-bold uppercase tracking-wider">No</th>
                 <th className="px-2 py-1.5 text-left font-bold uppercase tracking-wider">Deskripsi</th>
                 <th className="px-2 py-1.5 text-right font-bold uppercase tracking-wider">Qty</th>
@@ -105,8 +105,8 @@ export function InvoiceSheet({
                     <td className="px-2 py-1.5 align-top">{i + 1}</td>
                     <td className="px-2 py-1.5 align-top">
                       <p className="font-semibold" style={{ color: ink }}>{it.description}</p>
-                      {Number(it.discount) > 0 && <p className="text-[9px]" style={{ color: "#8a7060" }}>Diskon {formatRp(it.discount)}</p>}
-                      {Number(it.tax_rate) > 0 && <p className="text-[9px]" style={{ color: "#6b7488" }}>PPN {it.tax_rate}%</p>}
+                      {Number(it.discount) > 0 && <p className="text-[9px]" style={{ color: "#6b4a38" }}>Diskon {formatRp(it.discount)}</p>}
+                      {Number(it.tax_rate) > 0 && <p className="text-[9px]" style={{ color: "#5b6478" }}>PPN {it.tax_rate}%</p>}
                     </td>
                     <td className="px-2 py-1.5 text-right align-top tabular-nums">{formatNumber(it.qty)}</td>
                     <td className="px-2 py-1.5 align-top">{it.unit || "—"}</td>
@@ -117,7 +117,7 @@ export function InvoiceSheet({
               })}
               {items.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-2 py-4 text-center italic" style={{ color: "#8a93a8" }}>Belum ada item</td>
+                  <td colSpan={6} className="px-2 py-4 text-center italic" style={{ color: "#5f6a7d" }}>Belum ada item</td>
                 </tr>
               )}
             </tbody>
@@ -133,7 +133,7 @@ export function InvoiceSheet({
                 <tbody>
                   {metaRows.map((r, i) => (
                     <tr key={i}>
-                      <td className="pr-2 align-top" style={{ color: "#6b7488" }}>{r.label}</td>
+                      <td className="pr-2 align-top" style={{ color: "#5b6478" }}>{r.label}</td>
                       <td className="align-top font-semibold">: {r.value}</td>
                     </tr>
                   ))}
@@ -185,7 +185,7 @@ export function InvoiceSheet({
         </div>
 
         <div className="mt-6 flex items-end justify-between gap-4">
-          <p className="text-[9px] italic" style={{ color: "#8a93a8" }}>
+          <p className="text-[9px] italic" style={{ color: "#5f6a7d" }}>
             Dokumen ini diterbitkan secara elektronik oleh {company.name} dan sah tanpa tanda tangan basah.
           </p>
           <SignatureBlock brand={brand} place={brand.city || company.city} date={formatDate(doc.doc_date)} compact />
@@ -216,7 +216,7 @@ export function ReceiptSheet({
 }) {
   const isKids = brand.key !== "swara-bestari";
   const ink = isKids ? "#1f2a44" : "#14120f";
-  const accent = isKids ? "#a63d28" : "#8e6a2a";
+  const accent = isKids ? "#a63d28" : "#7d5c22";
   const meta = doc.meta_parsed ?? {};
   const forInvoice = typeof meta.for_invoice === "string" ? meta.for_invoice : doc.ref_no || "";
   const method = typeof meta.method === "string" ? meta.method : "Transfer Bank";
@@ -230,38 +230,38 @@ export function ReceiptSheet({
         <div className="flex justify-between">
           <div>
             <h2 className={`${isKids ? "font-bk-display" : "font-sb-display"} text-[26px] font-semibold uppercase tracking-[0.2em]`} style={{ color: accent }}>Kuitansi</h2>
-            <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em]" style={{ color: "#6b7488" }}>Tanda Terima Pembayaran</p>
+            <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em]" style={{ color: "#5b6478" }}>Tanda Terima Pembayaran</p>
           </div>
           <div className="text-right text-[10.5px]">
-            <p><span style={{ color: "#6b7488" }}>No. </span><span className="font-bold">{doc.doc_no}</span></p>
+            <p><span style={{ color: "#5b6478" }}>No. </span><span className="font-bold">{doc.doc_no}</span></p>
             <p>{brand.city || company.city}, {formatDate(doc.doc_date)}</p>
           </div>
         </div>
 
         {/* Kartu kuitansi */}
-        <div className="relative mt-6 border-2" style={{ borderColor: isKids ? "#1f2a44" : "#8e6a2a", background: isKids ? "#fffdf8" : "#fbf8f1", borderRadius: isKids ? 12 : 2 }}>
+        <div className="relative mt-6 border-2" style={{ borderColor: isKids ? "#1f2a44" : "#7d5c22", background: isKids ? "#fffdf8" : "#fbf8f1", borderRadius: isKids ? 12 : 2 }}>
           <div
             className="flex items-center justify-between px-5 py-2.5"
-            style={{ background: isKids ? "#1f2a44" : "#8e6a2a", color: "#fbf8f1", borderTopLeftRadius: isKids ? 9 : 0, borderTopRightRadius: isKids ? 9 : 0 }}
+            style={{ background: isKids ? "#1f2a44" : "#7d5c22", color: "#fbf8f1", borderTopLeftRadius: isKids ? 9 : 0, borderTopRightRadius: isKids ? 9 : 0 }}
           >
             <span className="text-[9.5px] font-extrabold uppercase tracking-[0.26em]">Kuitansi Resmi</span>
             <span className="text-[9.5px] font-bold tracking-[0.1em]">{doc.doc_no}</span>
           </div>
           <div className="space-y-3 px-5 py-4 text-[11px] leading-relaxed">
             <div className="grid grid-cols-[128px_1fr] gap-y-2">
-              <span style={{ color: "#6b7488" }}>Telah terima dari</span>
+              <span style={{ color: "#5b6478" }}>Telah terima dari</span>
               <span className="font-bold" style={{ color: ink }}>{contact?.name || "—"}{contact?.company_name && contact.company_name !== contact.name ? ` (${contact.company_name})` : ""}</span>
-              <span style={{ color: "#6b7488" }}>Uang sejumlah</span>
+              <span style={{ color: "#5b6478" }}>Uang sejumlah</span>
               <span>
                 <span className={`${isKids ? "font-bk-display" : "font-sb-body"} block text-[12.5px] font-semibold italic`}>{terbilang(doc.total)}</span>
               </span>
-              <span style={{ color: "#6b7488" }}>Untuk pembayaran</span>
+              <span style={{ color: "#5b6478" }}>Untuk pembayaran</span>
               <span>{doc.title || forInvoice || "Pembayaran"}</span>
-              <span style={{ color: "#6b7488" }}>Cara pembayaran</span>
+              <span style={{ color: "#5b6478" }}>Cara pembayaran</span>
               <span>{method}{account ? ` — ${account}` : ""}</span>
               {forInvoice && (
                 <>
-                  <span style={{ color: "#6b7488" }}>Referensi</span>
+                  <span style={{ color: "#5b6478" }}>Referensi</span>
                   <span className="font-semibold">{forInvoice}</span>
                 </>
               )}
@@ -288,7 +288,7 @@ export function ReceiptSheet({
           )}
         </div>
 
-        <p className="mt-5 text-[9px] italic" style={{ color: "#8a93a8" }}>
+        <p className="mt-5 text-[9px] italic" style={{ color: "#5f6a7d" }}>
           Kuitansi ini sah sebagai bukti penerimaan pembayaran yang dikeluarkan oleh {company.name}.
         </p>
       </div>
@@ -308,7 +308,7 @@ export function NotaSheet({
 }) {
   const isKids = brand.key !== "swara-bestari";
   const ink = isKids ? "#1f2a44" : "#14120f";
-  const accent = isKids ? "#a63d28" : "#8e6a2a";
+  const accent = isKids ? "#a63d28" : "#7d5c22";
   const items = doc.items_parsed ?? [];
   const meta = doc.meta_parsed ?? {};
   const tunai = Number(meta.tunai) || 0;
@@ -321,12 +321,12 @@ export function NotaSheet({
         <DocTitle brand={brand} title="Nota" subtitle="Nota Penjualan / Pengiriman Barang" no={doc.doc_no} date={doc.doc_date} />
         <div className="mb-3 flex items-end justify-between text-[10.5px]">
           <div>
-            <p style={{ color: "#6b7488" }}>Kepada</p>
+            <p style={{ color: "#5b6478" }}>Kepada</p>
             <p className="font-bold">{contact?.name || "Pelanggan Umum"}</p>
             {contact?.address && <p style={{ color: "#4b5670" }}>{contact.address}</p>}
             {contact?.phone && <p style={{ color: "#4b5670" }}>{contact.phone}</p>}
           </div>
-          {doc.title && <p className="text-right"><span style={{ color: "#6b7488" }}>Perihal: </span><span className="font-semibold">{doc.title}</span></p>}
+          {doc.title && <p className="text-right"><span style={{ color: "#5b6478" }}>Perihal: </span><span className="font-semibold">{doc.title}</span></p>}
         </div>
 
         <div className="overflow-hidden rounded-lg border" style={{ borderColor: isKids ? "#d9cfbd" : "#c9b88e" }}>
@@ -356,7 +356,7 @@ export function NotaSheet({
               })}
             </tbody>
             <tfoot>
-              <tr style={{ borderTop: `2px solid ${isKids ? "#1f2a44" : "#8e6a2a"}` }}>
+              <tr style={{ borderTop: `2px solid ${isKids ? "#1f2a44" : "#7d5c22"}` }}>
                 <td colSpan={4} className="px-2 py-1.5 text-right font-extrabold uppercase tracking-wider">Total</td>
                 <td className="px-2 py-1.5 text-right text-[12px] font-extrabold tabular-nums">{formatRp(doc.total)}</td>
               </tr>
@@ -380,7 +380,7 @@ export function NotaSheet({
           <div className="max-w-[60%] leading-relaxed" style={{ color: "#4b5670" }}>
             <p><span className="font-extrabold uppercase tracking-[0.16em]" style={{ color: accent }}>Terbilang: </span>{terbilang(doc.total)}</p>
             {doc.notes && <p className="mt-1 whitespace-pre-line">{doc.notes}</p>}
-            <p className="mt-2 italic" style={{ color: "#8a93a8" }}>Barang/jasa yang sudah dibeli tidak dapat dikembalikan tanpa kesepakatan.*</p>
+            <p className="mt-2 italic" style={{ color: "#5f6a7d" }}>Barang/jasa yang sudah dibeli tidak dapat dikembalikan tanpa kesepakatan.*</p>
           </div>
           <SignatureBlock brand={brand} place={brand.city || company.city} date={formatDate(doc.doc_date)} compact showStamp={false} />
         </div>
@@ -401,7 +401,7 @@ export function DeliverySheet({
 }) {
   const isKids = brand.key !== "swara-bestari";
   const ink = isKids ? "#1f2a44" : "#14120f";
-  const accent = isKids ? "#a63d28" : "#8e6a2a";
+  const accent = isKids ? "#a63d28" : "#7d5c22";
   const items = doc.items_parsed ?? [];
   const meta = doc.meta_parsed ?? {};
   const pengirim = typeof meta.pengirim === "string" ? meta.pengirim : "";
@@ -416,25 +416,25 @@ export function DeliverySheet({
 
         <div className="mb-3 grid grid-cols-2 gap-4 text-[10.5px]">
           <div className="rounded-lg border p-3" style={{ borderColor: isKids ? "#e6dcc8" : "#d8ccb2", background: isKids ? "#fffdf8" : "#fbf8f1" }}>
-            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.2em]" style={{ color: "#8a93a8" }}>Tujuan Kirim</p>
+            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.2em]" style={{ color: "#5f6a7d" }}>Tujuan Kirim</p>
             <p className="mt-1 font-bold">{contact?.name || "—"}</p>
             {contact?.company_name && contact.company_name !== contact.name && <p>{contact.company_name}</p>}
             <p className="whitespace-pre-line" style={{ color: "#4b5670" }}>{alamatKirim || "—"}</p>
             {contact?.phone && <p style={{ color: "#4b5670" }}>{contact.phone}</p>}
           </div>
           <div className="rounded-lg border p-3 text-[10px] leading-relaxed" style={{ borderColor: isKids ? "#e6dcc8" : "#d8ccb2", background: isKids ? "#fffdf8" : "#fbf8f1" }}>
-            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.2em]" style={{ color: "#8a93a8" }}>Pengiriman</p>
-            {doc.ref_no && <p><span style={{ color: "#6b7488" }}>Ref. Invoice: </span><span className="font-semibold">{doc.ref_no}</span></p>}
-            {pengirim && <p><span style={{ color: "#6b7488" }}>Pengirim: </span>{pengirim}</p>}
-            {kendaraan && <p><span style={{ color: "#6b7488" }}>Kendaraan: </span>{kendaraan}</p>}
-            {doc.title && <p><span style={{ color: "#6b7488" }}>Keterangan: </span>{doc.title}</p>}
+            <p className="text-[8.5px] font-extrabold uppercase tracking-[0.2em]" style={{ color: "#5f6a7d" }}>Pengiriman</p>
+            {doc.ref_no && <p><span style={{ color: "#5b6478" }}>Ref. Invoice: </span><span className="font-semibold">{doc.ref_no}</span></p>}
+            {pengirim && <p><span style={{ color: "#5b6478" }}>Pengirim: </span>{pengirim}</p>}
+            {kendaraan && <p><span style={{ color: "#5b6478" }}>Kendaraan: </span>{kendaraan}</p>}
+            {doc.title && <p><span style={{ color: "#5b6478" }}>Keterangan: </span>{doc.title}</p>}
           </div>
         </div>
 
         <div className="overflow-hidden rounded-lg border" style={{ borderColor: isKids ? "#d9cfbd" : "#c9b88e" }}>
           <table className="w-full border-collapse text-[10.5px]">
             <thead>
-              <tr style={{ background: isKids ? "#1f2a44" : "#8e6a2a", color: "#fbf8f1" }}>
+              <tr style={{ background: isKids ? "#1f2a44" : "#7d5c22", color: "#fbf8f1" }}>
                 <th className="px-2 py-1.5 text-left font-bold uppercase tracking-wider">No</th>
                 <th className="px-2 py-1.5 text-left font-bold uppercase tracking-wider">Nama Barang</th>
                 <th className="px-2 py-1.5 text-right font-bold uppercase tracking-wider">Qty</th>
@@ -466,9 +466,9 @@ export function DeliverySheet({
           ].map((b) => (
             <div key={b.t}>
               <p className="font-bold" style={{ color: ink }}>{b.t}</p>
-              <p style={{ color: "#8a93a8" }}>{b.s}</p>
-              <div className="mx-auto mt-1 h-14 w-28 border-b" style={{ borderColor: isKids ? "#1f2a44" : "#8e6a2a" }} />
-              <p className="mt-1" style={{ color: "#8a93a8" }}>( ................................ )</p>
+              <p style={{ color: "#5f6a7d" }}>{b.s}</p>
+              <div className="mx-auto mt-1 h-14 w-28 border-b" style={{ borderColor: isKids ? "#1f2a44" : "#7d5c22" }} />
+              <p className="mt-1" style={{ color: "#5f6a7d" }}>( ................................ )</p>
             </div>
           ))}
         </div>

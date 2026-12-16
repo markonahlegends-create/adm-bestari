@@ -133,7 +133,7 @@ export default function Sidebar({ user }: { user: { name: string; role: string }
             <button
               type="button"
               onClick={() => setCollapsed((c) => ({ ...c, [g.label]: !c[g.label] }))}
-              className="flex w-full items-center justify-between px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#8d97ab] hover:text-[#e1c577]"
+              className="flex w-full items-center justify-between px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#a3adc0] hover:text-[#e1c577]"
             >
               {g.label}
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isCollapsed ? "-rotate-90" : ""}`} />
@@ -215,7 +215,7 @@ function BrandHeader() {
     <div className="px-5 pb-4 pt-5">
       <Link href="/dashboard" className="flex items-center gap-3">
         <span className="relative grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-[#e3a72f] to-[#c66b4f] shadow-lg shadow-black/30">
-          <svg viewBox="0 0 24 24" className="h-6 w-6 text-[#16213a]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg viewBox="0 0 24 24" className="h-6 w-6 text-[#101829]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 20V9" />
             <path d="M12 9c0-3 2-6 6-6 0 4-2 6-6 6Z" />
             <path d="M12 13c0-2.5-2-5-5.5-5 0 3.3 2 5 5.5 5Z" />
@@ -239,7 +239,7 @@ function UserFooter({ user }: { user: { name: string; role: string } }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-bold">{user.name}</p>
-          <p className="text-[11px] text-[#8d97ab]">{user.role === "super_admin" ? "Super Admin" : user.role === "admin" ? "Admin" : "Staf"}</p>
+          <p className="text-[11px] text-[#a3adc0]">{user.role === "super_admin" ? "Super Admin" : user.role === "admin" ? "Admin" : "Staf"}</p>
         </div>
       </div>
     </div>

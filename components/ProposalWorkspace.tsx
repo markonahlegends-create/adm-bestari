@@ -64,9 +64,10 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
 
   const toggle = (arr: number[], set: (v: number[]) => void, id: number) => set(arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
 
+  const slotItemLabel = (s: AdSlotRow) => (s.rate > 0 ? `Slot ${s.name} (${s.size})` : `Slot ${s.name} (${s.size}) — hubungi tim iklan`);
   const addSlotItem = (s: AdSlotRow) => {
-    if (items.some((it) => it.description === `Slot ${s.name} (${s.size})`)) return;
-    setItems((arr) => [...arr, { description: `Slot ${s.name} (${s.size})`, qty: 1, unit: "bulan", price: s.rate, discount: 0, tax_rate: 11 }]);
+    if (items.some((it) => (it.description || "").startsWith(`Slot ${s.name} (`))) return;
+    setItems((arr) => [...arr, { description: slotItemLabel(s), qty: 1, unit: s.rate > 0 ? "bulan" : "kesepakatan", price: s.rate, discount: 0, tax_rate: s.rate > 0 ? 11 : 0 }]);
   };
 
   const save = (goDetail?: boolean) => {
@@ -109,6 +110,13 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
     startTransition(async () => { await unwrap(deleteProposal(docId)); router.push("/proposal"); });
   };
 
+  // Jumlah lembar pratinjau: 5 lembar dasar + 1 lembar paket momen bila ada
+  // paket momen yang ditawarkan (punya halaman format A–D sendiri).
+  const hasMomentPage = brandPackages.some(
+    (p) => packageIds.includes(p.id) && (Boolean(p.moment_detail) || isMomentPackage(p))
+  );
+  const sheetCount = hasMomentPage ? 6 : 5;
+
   const previewDoc = {
     doc_no: docId ? doc.doc_no : "PNW-2026-—",
     doc_date: docDate, brand, title,
@@ -118,10 +126,10 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
 
   return (
     <>
-      <div className="no-print sticky top-0 z-40 flex flex-wrap items-center gap-2 border-b border-[#1f2a44]/10 bg-[#fbf7f0]/95 px-4 py-3 backdrop-blur lg:px-7">
+      <div className="no-print sticky top-0 z-40 flex flex-wrap items-center gap-2 border-b border-[#1f2a44]/10 bg-[#fbf7f0] px-4 py-3 lg:px-7">
         <Link href="/proposal" className="btn btn-ghost btn-sm"><ChevronLeft className="h-4 w-4" /> Proposal</Link>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-extrabold text-[#1f2a44]">{docId ? doc.doc_no : "Proposal baru"} <span className="font-medium text-[#6b7488]">· {title}</span></p>
+          <p className="truncate text-sm font-extrabold text-[#1f2a44]">{docId ? doc.doc_no : "Proposal baru"} <span className="font-medium text-[#5b6478]">· {title}</span></p>
           <div className="mt-0.5 flex items-center gap-2">
             <span className={`badge ${docStatusClass(status)}`}>{docStatusLabel(status)}</span>
             {savedMsg && <span className="text-[11px] font-bold text-emerald-600">Tersimpan ✓</span>}
@@ -155,12 +163,12 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
           )}
 
           <div className="card mb-4 p-4">
-            <h3 className="mb-3 text-xs font-extrabold uppercase tracking-[0.14em] text-[#6b7488]">Brand & Penerima</h3>
+            <h3 className="mb-3 text-xs font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">Brand & Penerima</h3>
             <div className="grid grid-cols-2 gap-2">
               {(["bestari-kids", "swara-bestari"] as BrandKey[]).map((k) => (
-                <button key={k} type="button" onClick={() => setBrand(k)} className={`rounded-xl border-2 px-3 py-2.5 text-left text-xs font-bold transition ${brand === k ? (k === "bestari-kids" ? "border-[#a63d28] bg-[#faf0eb] text-[#a63d28]" : "border-[#b08736] bg-[#f7f0dd] text-[#8e6a2a]") : "border-[#1f2a44]/10 bg-white text-[#5b6478] hover:border-[#1f2a44]/25"}`}>
+                <button key={k} type="button" onClick={() => setBrand(k)} className={`rounded-xl border-2 px-3 py-2.5 text-left text-xs font-bold transition ${brand === k ? (k === "bestari-kids" ? "border-[#a63d28] bg-[#faf0eb] text-[#a63d28]" : "border-[#b08736] bg-[#f7f0dd] text-[#7d5c22]") : "border-[#1f2a44]/10 bg-white text-[#5b6478] hover:border-[#1f2a44]/25"}`}>
                   <span className={`block text-sm ${k === "bestari-kids" ? "font-bk-display" : "font-sb-display"}`}>{brands[k].name}</span>
-                  <span className="mt-0.5 block text-[10px] font-medium opacity-70">{brands[k].tagline}</span>
+                  <span className="mt-0.5 block text-[10px] font-medium">{brands[k].tagline}</span>
                 </button>
               ))}
             </div>
@@ -192,26 +200,26 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
           </div>
 
           <div className="card mb-4 p-4">
-            <h3 className="mb-1 text-xs font-extrabold uppercase tracking-[0.14em] text-[#6b7488]">Peta Slot Iklan — {brands[brand as BrandKey]?.name}</h3>
-            <p className="mb-3 text-[11px] text-[#8a93a8]">Pilih slot yang ditawarkan: slot terpilih disorot pada peta halaman situs di proposal.</p>
+            <h3 className="mb-1 text-xs font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">Peta Slot Iklan — {brands[brand as BrandKey]?.name}</h3>
+            <p className="mb-3 text-[11px] text-[#5f6a7d]">Pilih slot yang ditawarkan: slot terpilih disorot pada peta halaman situs di proposal.</p>
             <div className="space-y-1.5">
               {brandSlots.map((s) => {
                 const on = slotIds.includes(s.id);
                 return (
                   <div key={s.id} className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition ${on ? "border-[#a63d28] bg-[#faf0eb]" : "border-[#1f2a44]/10 bg-white"}`}>
-                    <input type="checkbox" checked={on} onChange={() => { toggle(slotIds, setSlotIds, s.id); if (!on) addSlotItem(s); else setItems((arr) => arr.filter((it) => it.description !== `Slot ${s.name} (${s.size})`)); }} className="shrink-0" />
+                    <input type="checkbox" checked={on} onChange={() => { toggle(slotIds, setSlotIds, s.id); if (!on) addSlotItem(s); else setItems((arr) => arr.filter((it) => !(it.description || "").startsWith(`Slot ${s.name} (`))); }} className="shrink-0" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold text-[#1f2a44]">{s.name}</p>
-                      <p className="truncate text-[10px] text-[#8d97ab]">{s.size} · {s.placement}</p>
+                      <p className="truncate text-[10px] text-[#5f6a7d]">{s.size} · {s.placement}</p>
                     </div>
-                    <span className="shrink-0 text-[11px] font-bold text-[#8e6a2a]">{formatRp(s.rate)}</span>
+                    <span className={`shrink-0 text-[11px] font-bold ${s.rate > 0 ? "text-[#7d5c22]" : "italic text-[#5b6478]"}`}>{s.rate > 0 ? formatRp(s.rate) : "Hubungi tim iklan"}</span>
                   </div>
                 );
               })}
             </div>
 
-            <h3 className="mt-5 mb-1 text-xs font-extrabold uppercase tracking-[0.14em] text-[#6b7488]">Paket kemitraan &amp; paket momen yang ditawarkan</h3>
-            <p className="mb-2 text-[11px] text-[#8a93a8]">Paket momen (Nataru, Ramadan–Idul Fitri, HUT RI, Hari Anak, Hari Guru, wisuda) tampil dengan format baku A–D di halaman khusus proposal.</p>
+            <h3 className="mt-5 mb-1 text-xs font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">Paket kemitraan &amp; paket momen yang ditawarkan</h3>
+            <p className="mb-2 text-[11px] text-[#5f6a7d]">Paket momen (Nataru, Ramadan–Idul Fitri, HUT RI, Hari Anak, Hari Guru, wisuda) tampil dengan format baku A–D di halaman khusus proposal.</p>
             <div className="grid grid-cols-1 gap-1.5">
               {[...brandPackages].sort((a, b) => Number(Boolean(b.moment_detail)) - Number(Boolean(a.moment_detail)) || a.sort - b.sort || a.id - b.id).map((p) => {
                 const on = packageIds.includes(p.id);
@@ -231,9 +239,9 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
                     <input type="checkbox" checked={on} onChange={togglePkg} className="shrink-0" />
                     <span className="min-w-0 flex-1 truncate font-bold text-[#1f2a44]">
                       {moment && <span className="mr-1 rounded bg-[#a63d28]/10 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#a63d28]">Momen</span>}
-                      {p.name} <span className="font-normal text-[#8d97ab]">· {p.tier}</span>
+                      {p.name} <span className="font-normal text-[#5f6a7d]">· {p.tier}</span>
                     </span>
-                    <span className="shrink-0 text-[11px] font-bold text-[#8e6a2a]">{formatRp(p.price)} {p.period}</span>
+                    <span className="shrink-0 text-[11px] font-bold text-[#7d5c22]">{formatRp(p.price)} {p.period}</span>
                   </label>
                 );
               })}
@@ -242,7 +250,7 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
 
           <div className="card mb-4 p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#6b7488]">Rincian item penawaran</h3>
+              <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">Rincian item penawaran</h3>
               <button type="button" onClick={() => setItems((arr) => [...arr, { description: "", qty: 1, unit: "paket", price: 0, discount: 0, tax_rate: 11 }])} className="btn btn-outline btn-sm"><Plus className="h-3.5 w-3.5" /> Tambah item</button>
             </div>
             <div className="space-y-2">
@@ -260,7 +268,7 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
                   </div>
                 </div>
               ))}
-              {items.length === 0 && <p className="rounded-lg border border-dashed border-[#1f2a44]/15 px-3 py-3 text-center text-xs italic text-[#8d97ab]">Belum ada item. Pilih slot di atas untuk menambahkan item otomatis.</p>}
+              {items.length === 0 && <p className="rounded-lg border border-dashed border-[#1f2a44]/15 px-3 py-3 text-center text-xs italic text-[#5f6a7d]">Belum ada item. Pilih slot di atas untuk menambahkan item otomatis.</p>}
             </div>
             {items.length > 0 && (
               <div className="mt-3 flex items-center justify-between rounded-xl bg-[#faf7f0] px-3 py-2 text-sm font-extrabold text-[#1f2a44]">
@@ -273,7 +281,7 @@ export default function ProposalWorkspace({ doc, isNew, brands, company, contact
         {/* PRATINJAU */}
         <div className={`print-area bg-[#e9e3d6] p-3 lg:p-6 ${tab === "edit" ? "hidden xl:block print:block" : ""}`}>
           <div className="no-print mb-3 flex items-center justify-between">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#6b7488]">Pratinjau proposal · {brandObj.name} · 5 halaman A4</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#5b6478]">Pratinjau proposal · {brandObj.name} · {sheetCount} halaman A4</p>
             <button type="button" onClick={() => window.print()} className="btn btn-outline btn-sm"><Eye className="h-3.5 w-3.5" /> Cetak PDF</button>
           </div>
           <div className="sheet-zoom mx-auto w-fit space-y-6">

@@ -40,15 +40,15 @@ export default function Topbar({ title, subtitle, user, searchPlaceholder = "Car
   };
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-[#1f2a44]/8 bg-[#fbf7f0]/90 backdrop-blur-lg">
+    <header className="no-print sticky top-0 z-30 border-b border-[#1f2a44]/8 bg-[#fbf7f0]">
       <div className="flex items-center gap-3 px-4 py-3 pl-16 lg:px-7 lg:pl-7">
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[19px] font-extrabold leading-tight tracking-tight text-[#1f2a44]">{title}</h1>
-          {subtitle && <p className="truncate text-xs text-[#6b7488]">{subtitle}</p>}
+          {subtitle && <p className="truncate text-xs text-[#5b6478]">{subtitle}</p>}
         </div>
 
         <form onSubmit={submit} className="relative hidden md:block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8d97ab]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5f6a7d]" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -99,7 +99,7 @@ export default function Topbar({ title, subtitle, user, searchPlaceholder = "Car
         <div className="flex items-center gap-2 border-l border-[#1f2a44]/10 pl-3">
           <div className="hidden text-right sm:block">
             <p className="text-[13px] font-bold leading-tight text-[#1f2a44]">{user.name}</p>
-            <p className="text-[11px] text-[#6b7488]">{user.role === "super_admin" ? "Super Admin" : user.role === "admin" ? "Admin" : "Staf"}</p>
+            <p className="text-[11px] text-[#5b6478]">{user.role === "super_admin" ? "Super Admin" : user.role === "admin" ? "Admin" : "Staf"}</p>
           </div>
           <form action={logoutAction}>
             <button type="submit" className="grid h-9 w-9 place-items-center rounded-full border border-[#1f2a44]/10 bg-white text-[#5b6478] transition hover:border-rose-300 hover:text-rose-600" title="Keluar">

@@ -19,7 +19,7 @@ export default async function Page() {
     <>
       <PageTop title="Profil Brand & Kop Surat" subtitle="Identitas dua brand media dan pratinjau kop surat masing-masing" />
       <main className="flex-1 space-y-6 p-4 lg:p-7">
-        <PageHeader title="Profil Brand & Kop" desc="Setiap brand punya kop surat dengan ciri khas sendiri: Bestari Kids bernuansa hangat-inklusif, Swara Bestari bernuansa editorial-klasik." />
+        <PageHeader hideTitle title="Profil Brand & Kop" desc="Setiap brand punya kop surat dengan ciri khas sendiri: Bestari Kids bernuansa hangat-inklusif, Swara Bestari bernuansa editorial-klasik." />
 
         {!isSuper && (
           <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
@@ -35,7 +35,7 @@ export default async function Page() {
               <SectionCard
                 title={b.name}
                 desc={isKids ? "Kop Bestari Kids — palet terracotta, kunyit, daun; ornamen bunga; tipografi Fraunces." : "Kop Swara Bestari — palet emas, tinta, gading; bingkai rambut emas & ornamen belah ketupat; tipografi Bodoni Moda."}
-                className={isKids ? "border-t-4 !border-t-[#a63d28]" : "border-t-4 !border-t-[#8e6a2a]"}
+                className={isKids ? "border-t-4 !border-t-[#a63d28]" : "border-t-4 !border-t-[#7d5c22]"}
               >
                 <form action={saveBrandAction.bind(null, key)}>
                   <fieldset disabled={!isSuper} className="space-y-0">
@@ -69,7 +69,7 @@ export default async function Page() {
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#6b7488]">Pratinjau kop surat</p>
+                  <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5b6478]">Pratinjau kop surat</p>
                   <div className="flex gap-2 text-[10px] font-semibold">
                     {[b.paper, b.ink, b.accent, b.accentSoft].map((c) => (
                       <span key={c} className="flex items-center gap-1 rounded-full border border-[#1f2a44]/10 bg-white px-2 py-0.5 font-mono">{c}</span>
@@ -81,8 +81,8 @@ export default async function Page() {
                     <article className="sheet !min-h-0" style={{ background: b.paper }}>
                       <Kop brand={b} compact />
                       <div className={`px-9 pb-8 pt-5 ${isKids ? "" : "font-sb-body"}`}>
-                        <p className="text-[10px] text-[#7a7466]">Nomor&nbsp;&nbsp;: {isKids ? "SRT/2026/0001" : "SRT/2026/0001"}</p>
-                        <p className="text-[10px] text-[#7a7466]">Perihal : Contoh pratinjau kop surat</p>
+                        <p className="text-[10px] text-[#5f5a4c]">Nomor&nbsp;&nbsp;: {isKids ? "SRT/2026/0001" : "SRT/2026/0001"}</p>
+                        <p className="text-[10px] text-[#5f5a4c]">Perihal : Contoh pratinjau kop surat</p>
                         <div className="mt-4 space-y-2 text-[11px] leading-relaxed" style={{ color: b.ink }}>
                           <p>Dengan hormat,</p>
                           <p className="text-justify">Ini adalah pratinjau kop surat {b.name}. Seluruh elemen — logo, garis, ornamen, tipografi, dan tata letak — dihasilkan dari data profil brand di samping sehingga perubahan langsung terlihat di sini dan pada semua dokumen yang dicetak.</p>
@@ -93,7 +93,7 @@ export default async function Page() {
                     </article>
                   </div>
                 </div>
-                <p className="text-[11px] text-[#8d97ab]">Entitas induk: {company.name} · {company.city}</p>
+                <p className="text-[11px] text-[#5f6a7d]">Entitas induk: {company.name} · {company.city}</p>
               </div>
             </div>
           );

@@ -31,7 +31,7 @@ export function BarPairChart({
             <g key={d.label}>
               <rect x={cx - barW - 2} y={y(d.a)} width={barW} height={Math.max(0, h - padB - y(d.a))} rx="4" fill="#2f6b4a" opacity="0.92" />
               <rect x={cx + 2} y={y(d.b)} width={barW} height={Math.max(0, h - padB - y(d.b))} rx="4" fill="#a63d28" opacity="0.92" />
-              <text x={cx} y={h - 8} textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#6b7488">
+              <text x={cx} y={h - 8} textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#5b6478">
                 {d.label}
               </text>
               <title>{`${d.label} — Pendapatan ${formatRp(d.a)} · Beban ${formatRp(d.b)}`}</title>
@@ -90,7 +90,7 @@ export function LineChart({
           <circle cx={x(i)} cy={y(d.value)} r="3.4" fill="#fff" stroke={tone} strokeWidth="2" />
           <title>{`${d.label}: ${formatter(d.value)}`}</title>
           {data.length <= 14 && (
-            <text x={x(i)} y={h - 7} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#6b7488">
+            <text x={x(i)} y={h - 7} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#5b6478">
               {d.label}
             </text>
           )}
@@ -145,7 +145,7 @@ export function DonutChart({
         <text x="80" y="76" textAnchor="middle" fontSize="15" fontWeight="800" fill="#1f2a44">
           {centerLabel}
         </text>
-        <text x="80" y="94" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#6b7488">
+        <text x="80" y="94" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#5b6478">
           {centerSub}
         </text>
       </svg>
@@ -154,7 +154,7 @@ export function DonutChart({
           <li key={s.label} className="flex items-center gap-2">
             <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
             <span className="font-semibold text-[#1f2a44]">{s.label}</span>
-            <span className="ml-auto pl-3 text-[#6b7488]">{Math.round((Math.max(0, s.value) / total) * 100)}%</span>
+            <span className="ml-auto pl-3 text-[#5b6478]">{Math.round((Math.max(0, s.value) / total) * 100)}%</span>
           </li>
         ))}
       </ul>

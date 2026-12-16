@@ -36,7 +36,7 @@ Variabel lingkungan lain: `AUTH_SECRET` (kunci penandatangan cookie sesi — waj
 | **Pembelian** | Faktur Pembelian, Pesanan Pembelian (PO) | Utang usaha, konversi PO→faktur |
 | **Keuangan** | Transaksi Kas & Bank, Bagan Akun (COA), Jurnal Umum, Aset Tetap, Pajak | Double-entry otomatis; COA 5 digit dapat ditambah; jurnal manual seimbang; penyusutan garis lurus; PPN keluaran/masukan & PPh 23 |
 | **Laporan** | Laba Rugi, Neraca, Arus Kas, Neraca Saldo, Buku Besar, Piutang, Utang | Perbandingan bulan lalu, umur piutang, cetak/tanda tangan |
-| **Administrasi** | Surat-Menyurat, Proposal Penawaran, Media & Slot Iklan, Kontak, Produk | Kop surat dua brand, proposal 5 halaman dengan peta slot iklan, CRUD slot/paket/deal/media, kontak & katalog |
+| **Administrasi** | Surat-Menyurat, Proposal Penawaran, Media & Slot Iklan, Kontak, Produk | Kop surat dua brand, proposal 5–6 halaman dengan peta slot iklan, CRUD slot/paket/deal/media/poster carousel, kontak & katalog |
 | **Pengaturan** | Profil Perusahaan, Profil Brand & Kop, Pengguna, Data & Cadangan | CRUD perusahaan (khusus Super Admin), profil & pratinjau kop, peran pengguna, backup JSON & tutup tahun buku |
 
 ## Dua Kop Surat
@@ -48,7 +48,7 @@ Keduanya dipakai di surat, invoice, kuitansi, nota, surat jalan, dan proposal �
 
 ## Proposal Penawaran & Peta Slot Iklan
 
-Proposal 5 halaman A4: sampul, profil media & tahapan kerja, **peta visual penempatan iklan** (wireframe beranda/artikel/galeri Bestari Kids dan beranda/artikel Swara Bestari, dengan slot terpilih disorot), tabel tarif, paket kemitraan, rincian penawaran, ketentuan, dan lembar persetujuan.
+Proposal 5–6 halaman A4: sampul, profil media & tahapan kerja, **peta visual penempatan iklan** (wireframe beranda/artikel/galeri Bestari Kids dan beranda/artikel Swara Bestari, dengan slot terpilih disorot), tabel tarif, paket kemitraan, halaman **paket momen** format A–D (hanya bila paket momen ditawarkan), rincian penawaran, ketentuan, dan lembar persetujuan.
 
 ## Struktur
 

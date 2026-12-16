@@ -13,7 +13,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <>
       <PageTop title={`Penawaran Harga ${data.doc.doc_no}`} subtitle={data.doc.contact_name ? `Kepada ${data.doc.contact_name}` : "Penawaran (Quote)"} />
-      <DocWorkspace kind="quote" doc={data.doc as never} brands={data.brands} company={data.company} contacts={data.contacts} products={data.products} accounts={data.accounts} payments={data.payments} />
+      <DocWorkspace kind="quote" doc={data.doc as never} brands={data.brands} company={data.company} contacts={data.contacts} products={data.products} accounts={data.accounts} payments={data.payments} slots={data.slots} packages={data.packages} />
     </>
   );
 }

@@ -24,7 +24,7 @@ export default async function Page() {
     <>
       <PageTop title="Bagan Akun (COA)" subtitle="Chart of Accounts standar akuntansi — dapat ditambah dan diubah" />
       <main className="flex-1 space-y-5 p-4 lg:p-7">
-        <PageHeader title="Bagan Akun" desc="Struktur akun 5 digit mengikuti praktik umum aplikasi akuntansi. Akun sistem tidak dapat dihapus." />
+        <PageHeader hideTitle title="Bagan Akun" desc="Struktur akun 5 digit mengikuti praktik umum aplikasi akuntansi. Akun sistem tidak dapat dihapus." />
         <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-5">
           {Object.entries(totals).map(([k, v]) => (
             <StatCard key={k} label={ACCOUNT_TYPE_LABEL[k]} value={formatRp(v, { compact: true })} tone={k === "pendapatan" ? "green" : k === "beban" ? "rose" : k === "aset" ? "navy" : k === "kewajiban" ? "brand" : "gold"} hint="Saldo berjalan hari ini" />

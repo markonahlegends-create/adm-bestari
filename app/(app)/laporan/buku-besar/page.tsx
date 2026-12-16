@@ -49,7 +49,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
 
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b-2 border-[#1f2a44]/25 text-left text-[11px] uppercase tracking-wider text-[#6b7488]">
+              <tr className="border-b-2 border-[#1f2a44]/25 text-left text-[11px] uppercase tracking-wider text-[#5b6478]">
                 <th className="w-[86px] pb-2">Tanggal</th>
                 <th className="w-[90px] pb-2">No. Jurnal</th>
                 <th className="pb-2">Memo / Referensi</th>
@@ -61,7 +61,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
             <tbody className="divide-y divide-[#1f2a44]/5">
               <tr className="bg-[#faf7f0] font-bold"><td colSpan={5}>Saldo awal periode</td><td className="num">{formatRp(ledger.opening)}</td></tr>
               {ledger.lines.length === 0 ? (
-                <tr><td colSpan={6} className="py-5 text-center text-xs italic text-[#8d97ab]">Tidak ada mutasi pada periode ini.</td></tr>
+                <tr><td colSpan={6} className="py-5 text-center text-xs italic text-[#5f6a7d]">Tidak ada mutasi pada periode ini.</td></tr>
               ) : (
                 ledger.lines.map((l, i) => (
                   <tr key={i}>
@@ -69,7 +69,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
                     <td className="font-mono text-[11px] font-bold text-[#a63d28]">{l.je_no}</td>
                     <td className="text-xs">
                       <span className="text-[#1f2a44]">{l.memo}</span>
-                      {l.ref ? <span className="ml-1 text-[#8d97ab]">· {l.ref}</span> : null}
+                      {l.ref ? <span className="ml-1 text-[#5f6a7d]">· {l.ref}</span> : null}
                     </td>
                     <td className="num">{Number(l.debit) ? formatRp(l.debit) : "—"}</td>
                     <td className="num">{Number(l.credit) ? formatRp(l.credit) : "—"}</td>

@@ -39,7 +39,7 @@ export default function FilterBar({ fields, searchPlaceholder = "Cari…", showS
     <div className="no-print mb-4 flex flex-wrap items-center gap-2">
       {showSearch && (
         <form onSubmit={submit} className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8d97ab]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5f6a7d]" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -47,7 +47,7 @@ export default function FilterBar({ fields, searchPlaceholder = "Cari…", showS
             className="w-56 rounded-lg border border-[#1f2a44]/15 bg-white py-2 pl-9 pr-8 text-sm outline-none focus:border-[#a63d28]"
           />
           {q && (
-            <button type="button" onClick={() => { setQ(""); update("q", ""); }} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8d97ab] hover:text-[#1f2a44]">
+            <button type="button" onClick={() => { setQ(""); update("q", ""); }} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5f6a7d] hover:text-[#1f2a44]">
               <X className="h-3.5 w-3.5" />
             </button>
           )}

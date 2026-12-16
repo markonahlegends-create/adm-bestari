@@ -122,7 +122,7 @@ export default function ContactPicker({
           </button>
         )}
       </div>
-      {hint && <p className="mt-1 text-[11px] text-[#8d97ab]">{hint}</p>}
+      {hint && <p className="mt-1 text-[11px] text-[#5f6a7d]">{hint}</p>}
 
       {open && (
         <div className="fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-black/50 p-4" onClick={() => setOpen(false)}>
@@ -130,9 +130,9 @@ export default function ContactPicker({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-extrabold text-[#1f2a44]">Tambah Pelanggan / Vendor / Mitra Baru</h3>
-                <p className="mt-0.5 text-xs text-[#6b7488]">Kontak baru langsung terpilih pada dokumen ini setelah disimpan.</p>
+                <p className="mt-0.5 text-xs text-[#5b6478]">Kontak baru langsung terpilih pada dokumen ini setelah disimpan.</p>
               </div>
-              <button type="button" onClick={() => setOpen(false)} className="text-[#8d97ab] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setOpen(false)} className="text-[#5f6a7d] hover:text-[#1f2a44]"><X className="h-4 w-4" /></button>
             </div>
             {error && <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</div>}
             <div className="mt-4 grid grid-cols-3 gap-2">
@@ -142,7 +142,7 @@ export default function ContactPicker({
                 </button>
               ))}
             </div>
-            <div className="mt-1 text-[11px] text-[#8d97ab]">Tipe: {TYPE_LABEL[form.type]}</div>
+            <div className="mt-1 text-[11px] text-[#5f6a7d]">Tipe: {TYPE_LABEL[form.type]}</div>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <div className="col-span-2">
                 <label className="label">Nama kontak / penanggung jawab <span className="text-rose-500">*</span></label>

@@ -48,7 +48,7 @@ export default function ContactForm({ contact, isNew }: { contact: Partial<Conta
 
   return (
     <>
-      <div className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-[#1f2a44]/10 bg-[#fbf7f0]/95 px-4 py-3 backdrop-blur lg:px-7">
+      <div className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-[#1f2a44]/10 bg-[#fbf7f0] px-4 py-3 lg:px-7">
         <Link href="/kontak" className="btn btn-ghost btn-sm"><ChevronLeft className="h-4 w-4" /> Kontak</Link>
         <p className="flex-1 truncate text-sm font-extrabold text-[#1f2a44]">{isNew ? "Tambah Kontak" : contact.name}</p>
         {!isNew && <button type="button" onClick={remove} className="btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /> Hapus</button>}
