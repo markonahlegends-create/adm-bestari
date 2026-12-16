@@ -14,6 +14,8 @@ import { addDays } from "@/lib/dates";
 import ContactPicker from "@/components/ContactPicker";
 import { Kop } from "@/components/docs/Kop";
 import { InvoiceSheet, ReceiptSheet, NotaSheet, DeliverySheet } from "@/components/docs/InvoiceSheet";
+import { LampiranSheet } from "@/components/docs/LampiranSheet";
+import { defaultLampiran, normalizeLampiran } from "@/lib/bukti-iklan";
 import { saveDocument, setDocumentStatus, deleteDocument, addPayment, deletePayment, convertDocument, duplicateDocument } from "@/app/actions/documents";
 
 interface Props {
@@ -89,6 +91,24 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
   const [payOpen, setPayOpen] = useState(false);
   const [payForm, setPayForm] = useState({ pay_date: new Date().toISOString().slice(0, 10), amount: 0, method: "Transfer Bank", account_code: "11020", reference: "", notes: "" });
 
+  // Lampiran bukti tayang: tangkapan layar mobile tiap posisi iklan.
+  const initialLampiran = normalizeLampiran(doc.meta_parsed?.lampiran, doc.brand || "bestari-kids");
+  const [lampiranOn, setLampiranOn] = useState(
+    kind === "invoice" ? String(doc.meta_parsed?.lampiran_on ?? "1") !== "0" : String(doc.meta_parsed?.lampiran_on ?? "") === "1",
+  );
+  const [lampiranSel, setLampiranSel] = useState<string[]>(initialLampiran.map((it) => it.src));
+  const [lampiranCaption, setLampiranCaption] = useState<Record<string, string>>(() =>
+    Object.fromEntries(initialLampiran.map((it) => [it.src, it.posisi])),
+  );
+  const lampiranCatalog = useMemo(() => defaultLampiran(brand), [brand]);
+  const lampiranList = lampiranCatalog
+    .filter((it) => lampiranSel.includes(it.src))
+    .map((it) => ({ ...it, posisi: (lampiranCaption[it.src] || it.posisi).trim() || it.posisi }));
+  const toggleLampiran = (src: string) =>
+    setLampiranSel((arr) => (arr.includes(src) ? arr.filter((s) => s !== src) : [...arr, src]));
+  const supportsLampiran = kind !== "receipt" && kind !== "nota" && kind !== "delivery";
+  const showLampiran = supportsLampiran && lampiranOn && lampiranList.length > 0;
+
   const contact = contacts.find((c) => c.id === contactId);
   const brandObj = brands[(brand as BrandKey) in brands ? (brand as BrandKey) : "bestari-kids"];
 
@@ -143,6 +163,9 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
     for (const [k, v] of Object.entries(extra)) {
       if (v !== "") m[k] = k === "tunai" ? Number(v) || 0 : v;
     }
+    m.lampiran_on = lampiranOn ? "1" : "0";
+    if (lampiranList.length > 0) m.lampiran = lampiranList;
+    else delete m.lampiran;
     return m;
   };
 
@@ -538,6 +561,51 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
             </div>
           </div>
 
+          {/* Lampiran bukti tayang iklan */}
+          {supportsLampiran && (
+            <div className="card mb-4 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#5b6478]">Lampiran bukti tayang iklan</h3>
+                  <p className="mt-1 text-[11px] leading-relaxed text-[#5b6478]">
+                    Menambah <span className="font-bold text-[#1f2a44]">1 halaman A4 berikutnya</span> berisi tangkapan layar ukuran mobile dari setiap posisi iklan, agar klien melihat iklannya benar-benar tayang.
+                  </p>
+                </div>
+                <label className="flex shrink-0 items-center gap-2 text-xs font-bold text-[#1f2a44]">
+                  <input type="checkbox" className="h-4 w-4 accent-[#a63d28]" checked={lampiranOn} onChange={(e) => setLampiranOn(e.target.checked)} />
+                  Sertakan
+                </label>
+              </div>
+              <div className={`mt-3 grid gap-2 sm:grid-cols-2 ${lampiranOn ? "" : "pointer-events-none opacity-40"}`}>
+                {lampiranCatalog.map((item) => {
+                  const on = lampiranSel.includes(item.src);
+                  return (
+                    <div key={item.src} className={`rounded-lg border p-2 ${on ? "border-[#a63d28]/40 bg-[#faf7f0]" : "border-[#1f2a44]/10"}`}>
+                      <label className="flex cursor-pointer items-start gap-2">
+                        <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#a63d28]" checked={on} onChange={() => toggleLampiran(item.src)} />
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={item.src} alt={`Pratinjau tangkapan layar ${item.posisi}`} className={`h-[68px] w-[32px] shrink-0 rounded border border-[#1f2a44]/15 bg-white object-cover object-top ${on ? "" : "grayscale"}`} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[11px] font-bold leading-tight text-[#1f2a44]">{item.posisi}</span>
+                          <span className="mt-0.5 block text-[10px] text-[#5b6478]">Slot {item.ukuran} · {item.slot}</span>
+                        </span>
+                      </label>
+                      <input
+                        className="input mt-1.5 !py-1 text-[11px]"
+                        value={lampiranCaption[item.src] ?? ""}
+                        onChange={(e) => setLampiranCaption((prev) => ({ ...prev, [item.src]: e.target.value }))}
+                        placeholder="Keterangan posisi"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-[10px] italic text-[#5b6478]">
+                Gambar diambil dari tampilan ponsel situs {brandObj.name}. Hilangkan centang pada posisi yang tidak ditagihkan.
+              </p>
+            </div>
+          )}
+
           {/* Riwayat pembayaran */}
           {payments.length > 0 && (
             <div className="card mb-4 p-4">
@@ -589,6 +657,17 @@ export default function DocWorkspace({ kind, doc, brands, company, contacts, pro
                 subtitle={kind === "quote" ? "Quotation / Surat Penawaran" : kind === "po" ? "Purchase Order" : meta.subtitle}
                 dueLabel={kind === "quote" || kind === "po" ? "Berlaku s.d." : "Jatuh tempo"}
               />
+            )}
+            {showLampiran && (
+              <div className="mt-6 print:mt-0">
+                <LampiranSheet
+                  brand={brandObj}
+                  company={company}
+                  docNo={previewDoc.doc_no}
+                  docDate={docDate}
+                  items={lampiranList}
+                />
+              </div>
             )}
           </div>
         </div>

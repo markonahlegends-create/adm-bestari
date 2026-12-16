@@ -16,7 +16,7 @@ export const DEFAULT_BRANDS: Record<BrandKey, Brand> = {
     city: "Cilegon",
     established: "2026",
     legalName: "Bestari Kids",
-    signerName: "Redaksi Bestari Kids",
+    signerName: "Indra Kusumah",
     signerTitle: "Pemimpin Redaksi",
     npwp: "",
     bankName: "Bank BCA",
