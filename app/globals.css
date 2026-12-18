@@ -1,0 +1,429 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+@import "@fontsource-variable/fraunces/opsz.css";
+@import "@fontsource-variable/bodoni-moda/opsz.css";
+@import "@fontsource-variable/jost/wght.css";
+@import "@fontsource/spectral/latin-400.css";
+@import "@fontsource/spectral/latin-400-italic.css";
+@import "@fontsource/spectral/latin-600.css";
+@import "@fontsource/spectral/latin-700.css";
+@import "@fontsource-variable/caveat/wght.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-fraunces: "Fraunces Variable", Georgia, serif;
+  --font-bodoni: "Bodoni Moda Variable", "Times New Roman", serif;
+  --font-jost: "Jost Variable", "Helvetica Neue", sans-serif;
+  --font-spectral: "Spectral", Georgia, serif;
+  --font-caveat: "Caveat Variable", "Comic Sans MS", cursive;
+
+  --color-navy-950: #101829;
+  --color-navy-900: #16213a;
+  --color-navy-800: #1f2a44;
+  --color-navy-700: #2a3858;
+  --color-navy-600: #3a4c73;
+  --color-navy-100: #e6eaf3;
+
+  --color-brand: #a63d28;
+  --color-brand-600: #8f321f;
+  --color-brand-50: #faf0eb;
+
+  --color-gold-700: #7d5c22;
+  --color-gold-600: #b08736;
+  --color-gold-500: #d0af62;
+  --color-gold-100: #f4e7c4;
+
+  --color-paper: #f6f2e9;
+  --color-ivory: #fbf8f1;
+  --color-ink: #14120f;
+}
+
+:root {
+  --paper: #f6f2e9;
+  --ivory: #fbf8f1;
+  --ink: #16213a;
+  --brand: #a63d28;
+  --gold: #b08736;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: #1b2436;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #e3a72f;
+  color: #1f2a44;
+}
+
+/* ── Scrollbar halus ─────────────────────────────── */
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(31, 42, 68, 0.18);
+  border-radius: 99px;
+}
+
+/* ── Dokumen cetak (A4) ──────────────────────────── */
+.sheet {
+  width: 210mm;
+  min-height: 297mm;
+  background: #fff;
+  margin: 0 auto;
+  position: relative;
+  color: #1b2436;
+  box-shadow: 0 20px 60px -20px rgba(20, 18, 15, 0.35);
+  overflow: hidden;
+}
+.sheet-pad {
+  padding: 16mm 16mm 22mm;
+}
+.sheet a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Font brand */
+.font-bk-display {
+  font-family: var(--font-fraunces);
+  font-optical-sizing: auto;
+}
+.font-bk-body {
+  font-family: var(--font-sans);
+}
+.font-sb-display {
+  font-family: var(--font-bodoni);
+  font-optical-sizing: auto;
+}
+.font-sb-body {
+  font-family: var(--font-spectral);
+  font-size: 0.98em;
+}
+.font-sb-sans {
+  font-family: var(--font-jost);
+}
+.font-script {
+  font-family: var(--font-caveat);
+}
+
+/* Motif dekoratif */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.15'/%3E%3C/svg%3E");
+  opacity: 0.14;
+  mix-blend-mode: multiply;
+}
+
+/* ── Animasi ringan ──────────────────────────────── */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.fade-up {
+  animation: fadeUp 0.35s ease both;
+}
+
+/* ── Cetak ───────────────────────────────────────── */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+  /* Panel pratinjau di layar memakai `hidden lg:block` / `hidden xl:block`
+     (tersembunyi saat tab Edit aktif). Saat mencetak, lebar kertas A4 hanya
+     ~794px CSS (di bawah breakpoint lg/xl), sehingga tanpa aturan ini panel
+     pratinjau tetap `display:none` dan hasil cetak/PDF kosong putih. */
+  .app-shell,
+  .doc-grid {
+    display: block !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  .print-area {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .sheet-zoom {
+    zoom: 1 !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    display: block !important;
+  }
+  .sheet-zoom > * {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+  }
+  .sheet {
+    width: 210mm;
+    min-height: 296.5mm;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    break-inside: auto;
+    page-break-after: always;
+    break-after: page;
+  }
+  .sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  .sheet tr {
+    break-inside: avoid;
+  }
+  .sheet thead {
+    display: table-header-group;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  /* Harus berada setelah .print-area agar menang bila sebuah elemen memiliki
+     kedua kelas sekaligus. */
+  .no-print {
+    display: none !important;
+  }
+  /* Jangan biarkan animasi/transformasi apa pun menahan elemen di luar halaman cetak. */
+  .fade-up {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* Pratinjau lembar A4 diperkecil di layar; ukuran asli saat dicetak */
+.sheet-zoom {
+  zoom: 0.62;
+}
+@media (min-width: 1400px) {
+  .sheet-zoom {
+    zoom: 0.72;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Lapisan komponen — diletakkan di @layer components agar utilitas
+   Tailwind (bg-*, border-*, p-*, dst.) tetap dapat menimpanya.
+   Sebelumnya aturan ini tanpa @layer sehingga selalu menang.
+   ═══════════════════════════════════════════════════════════════ */
+@layer components {
+  .card {
+    background-color: #fffdf8;
+    border: 1px solid rgba(31, 42, 68, 0.1);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(31, 42, 68, 0.04), 0 12px 32px -18px rgba(31, 42, 68, 0.18);
+  }
+
+  .input,
+  .select,
+  .textarea {
+    width: 100%;
+    border: 1px solid rgba(31, 42, 68, 0.16);
+    background-color: #fffdf8;
+    border-radius: 9px;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.875rem;
+    color: #1b2436;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .input:focus,
+  .select:focus,
+  .textarea:focus {
+    border-color: #a63d28;
+    box-shadow: 0 0 0 3px rgba(166, 61, 40, 0.12);
+  }
+  .input::placeholder,
+  .textarea::placeholder {
+    color: #5f6a7d;
+  }
+  .label {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #5b6478;
+    margin-bottom: 0.35rem;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    border-radius: 9px;
+    padding: 0.55rem 0.95rem;
+    font-size: 0.835rem;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn-primary {
+    background-color: #1f2a44;
+    color: #fffdf8;
+    box-shadow: 0 8px 18px -8px rgba(31, 42, 68, 0.5);
+  }
+  .btn-primary:hover {
+    background-color: #2a3858;
+  }
+  .btn-brand {
+    background-color: #a63d28;
+    color: #fffdf8;
+    box-shadow: 0 8px 18px -8px rgba(166, 61, 40, 0.55);
+  }
+  .btn-brand:hover {
+    background-color: #8f321f;
+  }
+  .btn-gold {
+    background-color: #7d5c22;
+    color: #fffdf8;
+    box-shadow: 0 8px 18px -8px rgba(125, 92, 34, 0.55);
+  }
+  .btn-gold:hover {
+    background-color: #6b4f1f;
+  }
+  .btn-outline {
+    background-color: transparent;
+    border-color: rgba(31, 42, 68, 0.22);
+    color: #1f2a44;
+  }
+  .btn-outline:hover {
+    border-color: #1f2a44;
+    background-color: rgba(31, 42, 68, 0.04);
+  }
+  .btn-ghost {
+    background-color: transparent;
+    color: #4b5670;
+  }
+  .btn-ghost:hover {
+    background-color: rgba(31, 42, 68, 0.06);
+    color: #1f2a44;
+  }
+  .btn-danger {
+    background-color: #b42318;
+    color: #fff;
+  }
+  .btn-danger:hover {
+    background-color: #921c13;
+  }
+  .btn-sm {
+    padding: 0.38rem 0.65rem;
+    font-size: 0.76rem;
+    border-radius: 8px;
+  }
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 999px;
+    padding: 0.15rem 0.55rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    --tw-ring-offset-shadow: 0 0 #0000;
+    box-shadow: inset 0 0 0 1px currentColor;
+    white-space: nowrap;
+  }
+  /* Varian badge — sebelumnya dipakai di komponen tetapi belum didefinisikan. */
+  .badge-brand {
+    background-color: #f7e4d8;
+    color: #8f321f;
+  }
+  .badge-gold {
+    background-color: #f6ecd4;
+    color: #6b4f1f;
+  }
+  .badge-green {
+    background-color: #e7f2ec;
+    color: #1f5c3b;
+  }
+  .badge-sky {
+    background-color: #e6f0f8;
+    color: #1f5a7d;
+  }
+  .badge-rose {
+    background-color: #f9e7e4;
+    color: #9b2c1f;
+  }
+  .badge-muted {
+    background-color: #eef0f4;
+    color: #4b5670;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 12px;
+  }
+  .tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.845rem;
+  }
+  .tbl th {
+    text-align: left;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #646d82;
+    padding: 0.7rem 0.8rem;
+    background-color: #f4efe4;
+    border-bottom: 1px solid rgba(31, 42, 68, 0.1);
+    white-space: nowrap;
+  }
+  .tbl td {
+    padding: 0.65rem 0.8rem;
+    border-bottom: 1px solid rgba(31, 42, 68, 0.07);
+    vertical-align: middle;
+  }
+  .tbl tbody tr:hover {
+    background-color: rgba(227, 167, 47, 0.06);
+  }
+  .tbl tfoot td {
+    font-weight: 700;
+    background-color: #faf7f0;
+    border-top: 2px solid rgba(31, 42, 68, 0.12);
+  }
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
